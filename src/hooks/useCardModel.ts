@@ -2,6 +2,7 @@ import { useMemo } from "react";
 
 import { computeCountdown } from "@/domain/countdown";
 import { intensityFloatToMmi, mmiStyle } from "@/domain/mmi";
+import { sortLiveQuakes } from "@/lib/quakeStore";
 import type { Cluster, Quake } from "@/lib/status";
 import type { CardTier } from "@/lib/uiTypes";
 
@@ -44,8 +45,9 @@ export function useCardModel({
   homeLat,
   homeLon,
 }: Args): CardModel {
+  const orderedQuakes = sortLiveQuakes(liveQuakes);
   const primaryGlobalQuake =
-    !homeEewGate && liveQuakes.length > 0 ? liveQuakes[liveCardIdx % liveQuakes.length] : null;
+    !homeEewGate && orderedQuakes.length > 0 ? orderedQuakes[liveCardIdx % orderedQuakes.length] : null;
 
   const topCluster =
     !homeEewGate && !primaryGlobalQuake && (clusters?.length ?? 0) > 0
@@ -57,7 +59,10 @@ export function useCardModel({
   const cardCountdown = useMemo(() => {
     if (!cardQuake) return null;
     if (homeEewGate && homeQuake && homeCountdown && cardQuake === homeQuake) return homeCountdown;
-    const at = Date.now();
+    // `clock` carries the timestamp of the last animation tick: reading it
+    // keeps the calculation pure (no `Date.now()` during render) while still
+    // advancing 10 times per second.
+    const at = clock;
     return {
       ...computeCountdown(
         {

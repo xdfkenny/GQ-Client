@@ -3,13 +3,7 @@
 import { AlertCard } from "@/components/AlertCard";
 import { HoverCard } from "@/components/HoverCard";
 import { LegendDock } from "@/components/LegendDock";
-import {
-  DegradedBanner,
-  DrillBand,
-  MapNotes,
-  PickBanner,
-  ViewSwitcher,
-} from "@/components/MapOverlays";
+import { DegradedBanner, DrillBand, MapNotes, PickBanner, ViewSwitcher } from "@/components/MapOverlays";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Sidebar } from "@/components/Sidebar";
 import { StatusClockBar } from "@/components/StatusClockBar";
@@ -38,6 +32,7 @@ import { useSpokenCountdown } from "@/hooks/useSpokenCountdown";
 import { useStaticGeoData } from "@/hooks/useStaticGeoData";
 import { useStatusPolling } from "@/hooks/useStatusPolling";
 import { useTelemetry } from "@/hooks/useTelemetry";
+import { sortLiveQuakes } from "@/lib/quakeStore";
 import type { RegionMap } from "@/lib/regionMap";
 import { CountdownPlayer } from "@/lib/spoken";
 import type { Quake, StationTuple } from "@/lib/status";
@@ -61,15 +56,16 @@ export default function App() {
 
   const [drill, setDrill] = useState<Quake | null>(null);
   const [drillPartner, setDrillPartner] = useState<Quake | null>(null);
-  const [clock, setClock] = useState(0);
+  const [clock, setClock] = useState(() => Date.now());
   const [spokenText, setSpokenText] = useState("");
   const [spokenGloss, setSpokenGloss] = useState("");
 
   // Cinematic mode state
   const [cinemaPausedUntil, setCinemaPausedUntil] = useState(0);
 
-  const playerRef = useRef<CountdownPlayer | null>(null);
-  if (!playerRef.current) playerRef.current = new CountdownPlayer();
+  // The countdown player is created once, lazily, and never re-created.
+  const [player] = useState(() => new CountdownPlayer());
+  const playerRef = useRef<CountdownPlayer>(player);
 
   const mapRef = useRef<RegionMap | null>(null);
   const mapEl = useRef<HTMLDivElement>(null);
@@ -124,8 +120,8 @@ export default function App() {
   });
 
   useAnimationClock({ activeCount: live.liveQuakes.length, setClock });
-  const primaryQuake =
-    live.liveQuakes.length > 0 ? live.liveQuakes[liveCardIdx % live.liveQuakes.length] : null;
+  const orderedLiveQuakes = sortLiveQuakes(live.liveQuakes);
+  const primaryQuake = orderedLiveQuakes.length > 0 ? orderedLiveQuakes[liveCardIdx % orderedLiveQuakes.length] : null;
   useMapLayers({
     mapReady: mapEngine.mapReady,
     liveQuakes: live.liveQuakes,
@@ -155,7 +151,9 @@ export default function App() {
     homeQuake: threat.homeQuake,
     isDrill: live.isDrill,
     cinemaPausedUntil,
+    clock,
     liveQuakes: live.liveQuakes,
+    primaryQuake,
     clusters: stream.liveFeed?.clusters,
     mapRef,
     lastCinemaFocusRef,
@@ -233,7 +231,8 @@ export default function App() {
   });
 
   const runner = () => discovery.runDiscovery(true, true);
-  const linkOk = telemetry.isConnected && !telemetry.isStale && (polling.status !== null || !!stream.liveFeed?.connected);
+  const linkOk =
+    telemetry.isConnected && !telemetry.isStale && (polling.status !== null || !!stream.liveFeed?.connected);
   const linkOnline = telemetry.isConnected && (polling.status !== null || !!stream.liveFeed?.connected);
 
   const toggleCinema = () => {
@@ -324,12 +323,7 @@ export default function App() {
                 setCinemaPausedUntil(0);
                 if (!card.cardQuake) return;
                 if (threat.homeEewGate) {
-                  mapRef.current?.focus(
-                    card.cardQuake.lat,
-                    card.cardQuake.lon,
-                    settings.homeLat,
-                    settings.homeLon,
-                  );
+                  mapRef.current?.focus(card.cardQuake.lat, card.cardQuake.lon, settings.homeLat, settings.homeLon);
                 } else {
                   mapRef.current?.focusAction(card.cardQuake.lat, card.cardQuake.lon, 280);
                 }
@@ -420,4 +414,3 @@ export default function App() {
     </div>
   );
 }
-

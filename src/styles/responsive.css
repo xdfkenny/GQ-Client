@@ -1,7 +1,144 @@
+/* Responsive and small-screen rules.
+ *
+ * The desktop window can be resized down to a narrow portrait-ish strip, and
+ * the same UI is opened on tablets, so three things have to degrade in a
+ * defined order:
+ *   1. secondary chrome (stat pills, legend) disappears first,
+ *   2. type stays at or above its readable minimum instead of shrinking,
+ *   3. below ~820px the map and the quake list stack instead of squeezing.
+ */
+
+/* 1. Narrow window: drop secondary stats, tighten the shell. */
 @media (max-width: 1220px) {
   .stat-pill.is-secondary,
   .is-secondary-btn {
     display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .topbar {
+    gap: 10px;
+    padding: 8px 10px;
+  }
+
+  .sidebar {
+    width: 272px;
+  }
+
+  .alert-card {
+    width: 340px;
+  }
+}
+
+@media (max-width: 960px) {
+  .brand {
+    font-size: 14px;
+  }
+
+  .stats {
+    gap: 6px;
+  }
+
+  .sidebar {
+    width: 240px;
+  }
+
+  .alert-card {
+    width: 300px;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+}
+
+/* 2. No more shrink: everything stays at a readable size. */
+@media (max-width: 960px) {
+  .quake-meta,
+  .sidebar-hint {
+    font-size: 12px;
+  }
+
+  .day-header,
+  .filtered-badge {
+    font-size: 11.5px;
+  }
+
+  .quake-source {
+    font-size: 11px;
+  }
+}
+
+/* 3. Stack map above list once a side-by-side split would starve the map. */
+@media (max-width: 820px) {
+  .content {
+    flex-direction: column;
+  }
+
+  .map-wrap {
+    min-height: 46vh;
+  }
+
+  .sidebar {
+    width: 100%;
+    max-height: 44vh;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    min-height: 0;
+  }
+
+  /* Full-bleed alert card: no room for the fixed 300px column. */
+  .alert-card {
+    left: 10px;
+    right: 10px;
+    width: auto;
+  }
+
+  /* The 360px reservation existed to clear the sidebar column. */
+  .legend-dock {
+    max-width: calc(100% - 130px);
+  }
+
+  .view-switcher {
+    bottom: 64px;
+  }
+
+  .modal {
+    max-width: calc(100% - 24px);
+  }
+}
+
+/* Touch-ish sizes for the controls once the list is full width. */
+@media (max-width: 820px) {
+  .scope-tab,
+  .mag-pill,
+  .view-btn,
+  button.ghost,
+  button.btn-primary {
+    min-height: 32px;
+  }
+
+  .quake-row {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+
+/* Short windows (small laptop height, split-screen): protect vertical space. */
+@media (max-height: 620px) {
+  .legend-dock {
+    bottom: 6px;
+  }
+
+  .sidebar-head {
+    padding-top: 4px;
+    padding-bottom: 4px;
   }
 }
 

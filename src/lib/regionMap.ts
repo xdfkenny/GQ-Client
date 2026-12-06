@@ -6,18 +6,54 @@
  *   regions.pmtiles  layer "a"  states / provinces  (id, iso, name)
  *                    layer "c"  country outline   (iso)
  */
-import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import type * as MaplibreTypes from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
-import "maplibre-gl/dist/maplibre-gl.css";
-import { PMTiles, Protocol } from "pmtiles";
+import type { PMTiles as PmtilesArchive, Protocol as PmtilesProtocol } from "pmtiles";
 
 import { waveTimeByDistance } from "@/domain/countdown";
 import type { HexCell } from "@/domain/hexShake";
 import { circlePolygon, gcdKm, wrapLon } from "./geo";
 import type { StationTuple } from "./status";
 
-maplibregl.setWorkerUrl(workerUrl);
+/**
+ * maplibre-gl plus pmtiles are by far the heaviest dependencies of the app and
+ * they are only needed once a map container exists. They are therefore pulled
+ * in through a dynamic import: the first paint ships the application shell and
+ * the map runtime arrives in its own chunk (stylesheet included).
+ */
+let maplibregl!: typeof import("maplibre-gl");
+let PmtilesArchiveCtor!: typeof import("pmtiles").PMTiles;
+let PmtilesProtocolCtor!: typeof import("pmtiles").Protocol;
+let protocol!: PmtilesProtocol;
+let libsPromise: Promise<void> | null = null;
+
+function ensureMapLibs(): Promise<void> {
+  if (!libsPromise) {
+    libsPromise = Promise.all([
+      import("maplibre-gl"),
+      import("maplibre-gl/dist/maplibre-gl.css"),
+      import("pmtiles"),
+    ])
+      .then(([ml, , pm]) => {
+        maplibregl = ml;
+        PmtilesArchiveCtor = pm.PMTiles;
+        PmtilesProtocolCtor = pm.Protocol;
+        maplibregl.setWorkerUrl(workerUrl);
+        protocol = new PmtilesProtocolCtor();
+        try {
+          maplibregl.addProtocol("pmtiles", protocol.tile);
+        } catch {
+          // Already registered (hot reload): the existing protocol is reused.
+        }
+      })
+      .catch((err) => {
+        libsPromise = null;
+        throw err;
+      });
+  }
+  return libsPromise;
+}
 
 const SEA = "#0C0E13";
 const LAND = "#151821";
@@ -26,7 +62,7 @@ const COUNTRY_LINE = "#3F4B5E";
 const ARCHIVE_KEY = "regions";
 const WORLD_VIEW = { center: [-66.885, 14] as [number, number], zoom: 2.0 };
 const HOME_ZOOM = 5.4;
-type MMap = maplibregl.Map;
+type MMap = MaplibreTypes.Map;
 const MAX_TILE_ZOOM = 9;
 
 export const MAP_ATTRIBUTION =
@@ -102,25 +138,15 @@ export interface DetectionArea {
   level?: number;
 }
 
-const protocol = new Protocol();
-let protocolRegistered = false;
-if (!protocolRegistered) {
-  try {
-    maplibregl.addProtocol("pmtiles", protocol.tile);
-    protocolRegistered = true;
-  } catch {
-    protocolRegistered = true;
-  }
-}
-
-let archivePromise: Promise<PMTiles> | null = null;
-function loadRegionsArchive(): Promise<PMTiles> {
+let archivePromise: Promise<PmtilesArchive> | null = null;
+function loadRegionsArchive(): Promise<PmtilesArchive> {
   if (!archivePromise) {
     archivePromise = (async () => {
+      await ensureMapLibs();
       const res = await fetch("/geo/regions.pmtiles");
       if (!res.ok) throw new Error(`regions.pmtiles: HTTP ${res.status}`);
       const data = await res.arrayBuffer();
-      const archive = new PMTiles({
+      const archive = new PmtilesArchiveCtor({
         getKey: () => ARCHIVE_KEY,
         getBytes: async (offset, length) => ({ data: data.slice(offset, offset + length) }),
       });
@@ -319,9 +345,9 @@ function buildPopupNode(q: MapQuake): HTMLElement {
 
 export class RegionMap {
   private map: MMap;
-  private quakeMarkers = new Map<string, maplibregl.Marker>();
+  private quakeMarkers = new Map<string, MaplibreTypes.Marker>();
   private quakeSigs = new Map<string, string>();
-  private clusterMarkers = new Map<string, maplibregl.Marker>();
+  private clusterMarkers = new Map<string, MaplibreTypes.Marker>();
   private coloredIds = new Set<string>();
   private stationTuples: StationTuple[] = [];
   private stationVisible = true;
@@ -342,9 +368,10 @@ export class RegionMap {
 
   /** Load the tiles and start the map. Rejects when WebGL is unavailable. */
   static async create(container: HTMLElement, capitals: FeatureCollection): Promise<RegionMap> {
+    await ensureMapLibs();
     await loadRegionsArchive();
 
-    const style: maplibregl.StyleSpecification = {
+    const style: MaplibreTypes.StyleSpecification = {
       version: 8,
       sources: {
         regions: { type: "vector", url: `pmtiles://${ARCHIVE_KEY}`, promoteId: "id", maxzoom: MAX_TILE_ZOOM },
@@ -409,16 +436,7 @@ export class RegionMap {
             "fill-opacity": 0.55,
           },
         },
-        {
-          id: "hex-line",
-          type: "line",
-          source: "hex",
-          paint: {
-            "line-color": "rgba(9,13,19,0.62)",
-            "line-width": 0.5,
-            "line-opacity": 0.55,
-          },
-        },
+
         {
           id: "states",
           type: "line",
@@ -559,19 +577,6 @@ export class RegionMap {
           },
         },
         {
-          id: "wave-p",
-          type: "line",
-          source: "waves",
-          filter: ["==", ["get", "wave"], "P"],
-          layout: { "line-cap": "round" },
-          paint: {
-            "line-color": "#2D7FF9",
-            "line-width": 2.4,
-            "line-dasharray": [2, 2],
-            "line-opacity": ["*", ["coalesce", ["get", "alpha"], 0], 0.95],
-          },
-        },
-        {
           id: "wave-s",
           type: "line",
           source: "waves",
@@ -582,6 +587,21 @@ export class RegionMap {
             "line-width": 3.4,
             "line-dasharray": [3, 2],
             "line-opacity": ["coalesce", ["get", "alpha"], 0],
+          },
+        },
+        {
+          // P on top: when both waves have reached their maximum radius they
+          // overlap, and the dashed blue ring must remain visible over the S.
+          id: "wave-p",
+          type: "line",
+          source: "waves",
+          filter: ["==", ["get", "wave"], "P"],
+          layout: { "line-cap": "round" },
+          paint: {
+            "line-color": "#2D7FF9",
+            "line-width": 2.4,
+            "line-dasharray": [2, 2],
+            "line-opacity": ["*", ["coalesce", ["get", "alpha"], 0], 0.95],
           },
         },
       ],
@@ -607,19 +627,19 @@ export class RegionMap {
     map.on("style.load", () => {
       registerStationTriangles(map);
     });
-    map.on("styleimagemissing", (e: maplibregl.MapStyleImageMissingEvent) => {
+    map.on("styleimagemissing", (e: MaplibreTypes.MapStyleImageMissingEvent) => {
       if (e.id.startsWith("tri-")) {
         registerStationTriangles(map);
       }
     });
 
-    map.on("movestart", (e: maplibregl.MapLibreEvent & { originalEvent?: Event }) => {
+    map.on("movestart", (e: MaplibreTypes.MapLibreEvent & { originalEvent?: Event }) => {
       if (e.originalEvent) {
         region.onUserCameraMove?.();
       }
     });
 
-    map.on("mousemove", "stations-layer", (e: maplibregl.MapLayerMouseEvent) => {
+    map.on("mousemove", "stations-layer", (e: MaplibreTypes.MapLayerMouseEvent) => {
       const f = e.features?.[0];
       if (!f) return;
       map.getCanvas().style.cursor = region.pickMode ? "crosshair" : "pointer";
@@ -642,7 +662,7 @@ export class RegionMap {
       region.onStationHover?.(null);
     });
 
-    map.on("mousemove", "land", (e: maplibregl.MapLayerMouseEvent) => {
+    map.on("mousemove", "land", (e: MaplibreTypes.MapLayerMouseEvent) => {
       const f = e.features?.[0];
       if (!f) return;
       map.getCanvas().style.cursor = region.pickMode ? "crosshair" : "pointer";
@@ -687,7 +707,7 @@ export class RegionMap {
       region.onHover?.(null);
     });
 
-    map.on("click", (e: maplibregl.MapMouseEvent) => {
+    map.on("click", (e: MaplibreTypes.MapMouseEvent) => {
       if (!region.pickMode) return;
       region.onPickHome?.(
         Number(e.lngLat.lat.toFixed(5)),
@@ -700,7 +720,7 @@ export class RegionMap {
         registerStationTriangles(map);
         resolve();
       });
-      map.once("error", (e: maplibregl.ErrorEvent) => reject(new Error(e.error?.message ?? "map error")));
+      map.once("error", (e: MaplibreTypes.ErrorEvent) => reject(new Error(e.error?.message ?? "map error")));
     });
     return region;
   }
@@ -713,7 +733,7 @@ export class RegionMap {
 
   /** Home cross and alert radius ring; optionally centres to world or home view. */
   setHome(lat: number, lon: number, radiusKm: number, centreMode: "world" | "home" | "none"): void {
-    (this.map.getSource("home") as maplibregl.GeoJSONSource | undefined)?.setData({
+    (this.map.getSource("home") as MaplibreTypes.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
       features: [
         {
@@ -723,7 +743,7 @@ export class RegionMap {
         },
       ],
     });
-    (this.map.getSource("ring") as maplibregl.GeoJSONSource | undefined)?.setData(circlePolygon(lat, lon, radiusKm));
+    (this.map.getSource("ring") as MaplibreTypes.GeoJSONSource | undefined)?.setData(circlePolygon(lat, lon, radiusKm));
     if (centreMode === "home") {
       this.map.jumpTo({ center: [lon, lat], zoom: HOME_ZOOM });
     } else if (centreMode === "world") {
@@ -752,7 +772,7 @@ export class RegionMap {
     if (this.map.getLayer("stations-layer")) {
       this.map.setLayoutProperty("stations-layer", "visibility", this.stationVisible ? "visible" : "none");
     }
-    const src = this.map.getSource("stations") as maplibregl.GeoJSONSource | undefined;
+    const src = this.map.getSource("stations") as MaplibreTypes.GeoJSONSource | undefined;
     if (!src || !this.stationVisible) return;
 
     const gate = this.stationGate;
@@ -799,7 +819,7 @@ export class RegionMap {
 
   /** Render JQuake-style detection areas while the movement is still unconfirmed. */
   setDetectionAreas(areas: DetectionArea[]): void {
-    const src = this.map.getSource("detection") as maplibregl.GeoJSONSource | undefined;
+    const src = this.map.getSource("detection") as MaplibreTypes.GeoJSONSource | undefined;
     if (!src) return;
     const features: GeoJSON.Feature[] = areas.map((a) => ({
       type: "Feature",
@@ -861,7 +881,7 @@ export class RegionMap {
 
   /** Draw the small-quake MMI hexagon mosaic. */
   setHexShakemap(cells: HexCell[]): void {
-    const src = this.map.getSource("hex") as maplibregl.GeoJSONSource | undefined;
+    const src = this.map.getSource("hex") as MaplibreTypes.GeoJSONSource | undefined;
     if (!src) return;
     const features: GeoJSON.Feature[] = cells.map((cell) => ({
       type: "Feature",
@@ -873,7 +893,7 @@ export class RegionMap {
 
   /** Draw the nested MMI bands that show how far each quake is felt. */
   setIntensityField(fields: QuakeIntensityField[]): void {
-    const src = this.map.getSource("intensity") as maplibregl.GeoJSONSource | undefined;
+    const src = this.map.getSource("intensity") as MaplibreTypes.GeoJSONSource | undefined;
     if (!src) return;
     const features: GeoJSON.Feature[] = [];
     for (const field of fields) {
@@ -900,7 +920,7 @@ export class RegionMap {
 
   /** Draw P and S wavefront rings for any number of simultaneous global earthquakes. */
   setMultiWaves(rings: WaveRingSpec[]): void {
-    const src = this.map.getSource("waves") as maplibregl.GeoJSONSource | undefined;
+    const src = this.map.getSource("waves") as MaplibreTypes.GeoJSONSource | undefined;
     if (!src) return;
     const features: GeoJSON.Feature[] = rings.map((w) => ({
       type: "Feature",

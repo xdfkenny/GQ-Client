@@ -99,10 +99,14 @@ export function useDrillDemo({
   }, [isDrill, countdown, playerRef, spokenRef, setDrill, setDrillPartner, setSpokenText, setSpokenGloss]);
 
   const toggleDrillRef = useRef<() => void>(() => {});
-  toggleDrillRef.current = () => {
-    if (isDrill) stopDrill();
-    else startDrill();
-  };
+  // Updated after render instead of during it (refs must not be written while
+  // rendering); the callback stays fresh for the keyboard shortcuts.
+  useEffect(() => {
+    toggleDrillRef.current = () => {
+      if (isDrill) stopDrill();
+      else startDrill();
+    };
+  }, [isDrill, stopDrill, startDrill]);
 
   return { startDrill, stopDrill, toggleDrillRef };
 }

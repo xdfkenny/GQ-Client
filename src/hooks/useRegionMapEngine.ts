@@ -2,11 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetSta
 import type { FeatureCollection } from "geojson";
 
 import { clusterDetectionAreas } from "@/domain/detection";
-import {
-  RegionMap,
-  type HoverRegion,
-  type StationHover,
-} from "@/lib/regionMap";
+import { RegionMap, type HoverRegion, type StationHover } from "@/lib/regionMap";
 import type { Cluster, Settings, StationTuple } from "@/lib/status";
 
 interface Args {
@@ -65,14 +61,18 @@ export function useRegionMapEngine({
     setSelectedQuakeId,
     setCinemaPausedUntil,
   });
-  handlersRef.current = {
-    setSettings,
-    setDraftLat,
-    setDraftLon,
-    setPickingHome,
-    setSelectedQuakeId,
-    setCinemaPausedUntil,
-  };
+  // Refreshed after every render instead of during it: writing a ref while
+  // rendering is what made React re-run work it could not see.
+  useEffect(() => {
+    handlersRef.current = {
+      setSettings,
+      setDraftLat,
+      setDraftLon,
+      setPickingHome,
+      setSelectedQuakeId,
+      setCinemaPausedUntil,
+    };
+  });
 
   useEffect(() => {
     if (!capitals || !mapEl.current) return;

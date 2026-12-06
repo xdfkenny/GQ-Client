@@ -22,14 +22,7 @@ interface Args {
 }
 
 /** TREM choropleth, modelled MMI bands, station wave gate and P/S wavefronts. */
-export function useMapLayers({
-  mapReady,
-  liveQuakes,
-  primaryQuake,
-  regionCenters,
-  clock,
-  mapRef,
-}: Args): void {
+export function useMapLayers({ mapReady, liveQuakes, primaryQuake, regionCenters, clock, mapRef }: Args): void {
   const regionStyles = useMemo(() => {
     if (liveQuakes.length === 0 || regionCenters.length === 0) return null;
     const best = new Map<string, { shindo: number; style: RegionStyle & { label?: string } }>();
@@ -139,7 +132,9 @@ export function useMapLayers({
 
   const waveRings = useMemo<WaveRingSpec[]>(() => {
     if (liveQuakes.length === 0) return [];
-    const now = Date.now();
+    // Timestamp of the last animation tick (see `useAnimationClock`): pure to
+    // read during render, so the rings stay in step with the shared clock.
+    const now = clock;
     const rings: WaveRingSpec[] = [];
     for (const eq of liveQuakes) {
       const elapsed = (now - eq.origin) / 1000;

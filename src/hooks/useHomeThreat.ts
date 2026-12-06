@@ -23,7 +23,9 @@ export interface HomeThreat {
 export function useHomeThreat({ drill, liveQuakes, isDrill, settings, clock }: Args): HomeThreat {
   const homeQuake = useMemo(() => {
     if (drill) return drill;
-    const now = Date.now();
+    // `clock` is the timestamp of the last animation tick — pure to read
+    // during render, unlike `Date.now()`.
+    const now = clock;
     let best: Quake | null = null;
     let bestUrgency = Number.POSITIVE_INFINITY;
     for (const q of liveQuakes) {
@@ -55,7 +57,7 @@ export function useHomeThreat({ drill, liveQuakes, isDrill, settings, clock }: A
 
   const countdown = useMemo(() => {
     if (!homeQuake) return null;
-    const at = Date.now();
+    const at = clock;
     const result = computeCountdown(
       {
         lat: homeQuake.lat,
@@ -73,4 +75,3 @@ export function useHomeThreat({ drill, liveQuakes, isDrill, settings, clock }: A
 
   return { homeQuake, countdown, homeEewGate };
 }
-
