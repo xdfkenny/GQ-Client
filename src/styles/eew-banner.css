@@ -1,0 +1,173 @@
+/* -------------------------------------------------------------- EEW banner */
+.eew-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  min-width: 470px;
+  max-width: min(620px, calc(100% - 32px));
+  background: linear-gradient(180deg, #3b0d11, #190609);
+  border: 2px solid var(--danger);
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  z-index: var(--z-banner);
+}
+
+.eew-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.eew-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #fca5a5;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 1.4px;
+}
+
+.eew-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(167, 139, 250, 0.16);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #ede9fe;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.eew-stop-btn:hover {
+  background: rgba(167, 139, 250, 0.28);
+}
+
+.eew-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.eew-mag-block {
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.eew-mag {
+  font-size: 28px;
+  font-weight: 800;
+  color: #fee2e2;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.eew-depth {
+  font-size: 11px;
+  color: #fca5a5;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.eew-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.eew-region {
+  font-weight: 600;
+  color: #fff1f2;
+  font-size: 14px;
+}
+
+.eew-sub {
+  color: #fecaca;
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+.eew-count {
+  text-align: center;
+  min-width: 92px;
+  flex-shrink: 0;
+}
+
+.eew-count-num {
+  font-size: 40px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.eew-count-lbl {
+  color: #fca5a5;
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+.eew-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.eew-arrive {
+  color: #fecaca;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.eew-spoken {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(253, 230, 138, 0.3);
+  border-radius: 6px;
+  padding: 2px 9px;
+  font-size: 13px;
+  color: #fde68a;
+}
+
+.eew-spoken-gloss {
+  color: #f8fafc;
+  font-size: 12px;
+}
+
+/* Drill override MUST follow .eew-banner so it wins cleanly */
+.eew-banner.eew-drill {
+  border-color: #a855f7;
+  background: linear-gradient(180deg, #2a1458, #140928);
+  box-shadow: 0 8px 28px rgba(20, 9, 40, 0.65);
+}
+
+.eew-banner.eew-drill .eew-title {
+  color: #d8b4fe;
+}
+
+.eew-banner.eew-drill .eew-mag,
+.eew-banner.eew-drill .eew-region,
+.eew-banner.eew-drill .eew-count-num {
+  color: #f5f3ff;
+}
+
+.eew-banner.eew-drill .eew-depth,
+.eew-banner.eew-drill .eew-sub,
+.eew-banner.eew-drill .eew-count-lbl,
+.eew-banner.eew-drill .eew-arrive {
+  color: #ddd6fe;
+}
+

@@ -1,37 +1,48 @@
 /**
- * Drill: a fake earthquake that exists only inside this client.
+ * Drill: the Venezuela 2026 doublet, simulated only inside this client.
  *
  * It never reaches the proxy or its list, so rehearsing cannot be mistaken
- * for a real event anywhere else. The epicentre is placed so that the S wave
- * arrives at home about `targetSec` seconds from now according to the travel
- * time table, which gives the full long countdown time to play out.
+ * for a real event anywhere else. The two hypocentres are the real
+ * 24/06/2026 events: M7.2 San Felipe first, then M7.5 Catia La Mar / La
+ * Guaira 33 s later. The primary is La Guaira because it is the one closest
+ * to Caracas; the San Felipe entry exists so the doublet path (two live
+ * quakes, two fields, two wave sets) is exercised by pressing T.
  */
-import { destination, wrapLon } from "./geo";
+import { gcdKm } from "./geo";
 import type { Quake } from "./status";
-import { radiusForTravel } from "./wavefront";
+import { waveTimeByDistance } from "@/domain/countdown";
 
 export interface Drill {
-  quake: Quake;
-  /** seconds between origin and the S wave reaching home */
+  primary: Quake;
+  partner: Quake;
+  /** seconds between the primary origin and the S wave at home */
   sTravelSec: number;
   distanceKm: number;
 }
 
-export function makeDrill(home: { lat: number; lon: number }, targetSec = 45): Drill {
-  const depth = 12;
-  const magnitude = 6.4;
-  const bearing = 100; // just east of the coast, over the sea
-  const distanceKm = radiusForTravel(depth, targetSec, "S");
-  const point = destination(home.lat, home.lon, bearing, distanceKm);
-  const quake: Quake = {
-    uuid: `drill-${Date.now()}`,
-    lat: point.lat,
-    lon: wrapLon(point.lon),
-    depth,
-    magnitude,
-    origin: Date.now(),
-    region: "SIMULACIÓN · sismo de prueba",
+export function makeVenezuelaDoublet(home: { lat: number; lon: number }): Drill {
+  const now = Date.now();
+  const primary: Quake = {
+    uuid: `drill-la-guaira-${now}`,
+    lat: 10.6,
+    lon: -67.22,
+    depth: 10,
+    magnitude: 7.5,
+    origin: now,
+    region: "SIMULACIÓN · Doblete Venezuela · La Guaira (M7.5)",
     source: "simulacion",
   };
-  return { quake, sTravelSec: targetSec, distanceKm };
+  const partner: Quake = {
+    uuid: `drill-san-felipe-${now}`,
+    lat: 10.37,
+    lon: -68.56,
+    depth: 10,
+    magnitude: 7.2,
+    origin: now - 33_000,
+    region: "SIMULACIÓN · Doblete Venezuela · San Felipe (M7.2)",
+    source: "simulacion",
+  };
+  const distanceKm = gcdKm(home.lat, home.lon, primary.lat, primary.lon);
+  const sTravelSec = waveTimeByDistance(primary.depth, distanceKm, "S");
+  return { primary, partner, sTravelSec, distanceKm };
 }

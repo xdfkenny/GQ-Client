@@ -1,0 +1,23 @@
+@media (max-width: 1220px) {
+  .stat-pill.is-secondary,
+  .is-secondary-btn {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-dot.is-alert,
+  .ps-box.is-s.is-urgent,
+  .quake-dot-active .epicenter-x {
+    animation: none;
+  }
+
+  button.ghost,
+  button.btn-primary,
+  button.btn-drill-stop,
+  .quake-row,
+  .brand-dot,
+  .alert-card {
+    transition: none;
+  }
+}

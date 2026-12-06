@@ -1,7 +1,7 @@
 /**
  * The map of the client: MapLibre GL drawing ONLY our own vector data plus
- * live GlobalQuake station markers, detection clusters, TREM choropleth, and
- * simultaneous worldwide P/S wavefront rings.
+ * live GlobalQuake station markers, unconfirmed detection areas, TREM
+ * choropleth, and simultaneous worldwide P/S wavefront rings.
  *
  *   regions.pmtiles  layer "a"  states / provinces  (id, iso, name)
  *                    layer "c"  country outline   (iso)
@@ -12,8 +12,10 @@ import type { FeatureCollection } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PMTiles, Protocol } from "pmtiles";
 
-import { circlePolygon, wrapLon } from "./geo";
-import type { Cluster, StationTuple } from "./status";
+import { waveTimeByDistance } from "@/domain/countdown";
+import type { HexCell } from "@/domain/hexShake";
+import { circlePolygon, gcdKm, wrapLon } from "./geo";
+import type { StationTuple } from "./status";
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -69,6 +71,35 @@ export interface WaveRingSpec {
   wave: "P" | "S";
   radiusKm: number;
   alpha: number;
+}
+
+/** The moving S-wave front used to keep station colours behind the wave. */
+export interface StationWaveGate {
+  lat: number;
+  lon: number;
+  depthKm: number;
+  originMs: number;
+  maxKm: number;
+}
+
+/** Nested MMI bands for one quake's modelled felt area. */
+export interface QuakeIntensityField {
+  lat: number;
+  lon: number;
+  rings: Array<{ mmi: number; radiusKm: number; color: string }>;
+}
+
+/** Axis-aligned rectangle of a JQuake-style detection area. */
+export interface DetectionArea {
+  minLat: number;
+  maxLat: number;
+  minLon: number;
+  maxLon: number;
+  /** Cluster identity, used for the unconfirmed "?" marker. */
+  uuid?: string;
+  lat?: number;
+  lon?: number;
+  level?: number;
 }
 
 const protocol = new Protocol();
@@ -152,6 +183,36 @@ function createTriangleImageData(
   return { width: size, height: size, data: new Uint8Array(img.data.buffer) };
 }
 
+function createHomeCrossImageData(): { width: number; height: number; data: Uint8Array } {
+  const size = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return { width: size, height: size, data: new Uint8Array(size * size * 4) };
+
+  ctx.translate(size / 2, size / 2);
+  ctx.lineCap = "round";
+  const arm = 11;
+  const path = new Path2D();
+  path.moveTo(-arm, 0);
+  path.lineTo(arm, 0);
+  path.moveTo(0, -arm);
+  path.lineTo(0, arm);
+
+  // Dark halo first, then a crisp white cross: one small image replaces the
+  // old DOM marker (halo + dot + label) with a single WebGL symbol.
+  ctx.strokeStyle = "rgba(9,13,19,0.95)";
+  ctx.lineWidth = 10;
+  ctx.stroke(path);
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 5;
+  ctx.stroke(path);
+
+  const img = ctx.getImageData(0, 0, size, size);
+  return { width: size, height: size, data: new Uint8Array(img.data.buffer) };
+}
+
 function registerStationTriangles(map: MMap): void {
   for (const spec of TRIANGLE_SPECS) {
     if (!map.hasImage(spec.id)) {
@@ -161,6 +222,9 @@ function registerStationTriangles(map: MMap): void {
         { pixelRatio: 2 },
       );
     }
+  }
+  if (!map.hasImage("home-cross")) {
+    map.addImage("home-cross", createHomeCrossImageData(), { pixelRatio: 2 });
   }
 }
 
@@ -257,10 +321,15 @@ export class RegionMap {
   private map: MMap;
   private quakeMarkers = new Map<string, maplibregl.Marker>();
   private quakeSigs = new Map<string, string>();
+  private clusterMarkers = new Map<string, maplibregl.Marker>();
   private coloredIds = new Set<string>();
+  private stationTuples: StationTuple[] = [];
+  private stationVisible = true;
+  private stationGate: StationWaveGate | null = null;
+  private stationGateSig = "";
+  private stationGateSec = -1;
   private hoveredId: string | number | null = null;
   private pickMode = false;
-  private homeMarker: maplibregl.Marker;
   onHover: ((info: HoverRegion | null) => void) | null = null;
   onStationHover: ((info: StationHover | null) => void) | null = null;
   onSelectQuake: ((id: string) => void) | null = null;
@@ -269,20 +338,6 @@ export class RegionMap {
 
   private constructor(map: MMap) {
     this.map = map;
-    const el = document.createElement("div");
-    el.className = "home-marker-wrap";
-    const halo = document.createElement("span");
-    halo.className = "home-halo";
-    const dot = document.createElement("span");
-    dot.className = "home-dot";
-    const tag = document.createElement("span");
-    tag.className = "home-tag";
-    tag.textContent = "Tú";
-    el.append(halo, dot, tag);
-    // MapLibre owns the root element (position/transform/classes); our styling lives on the child.
-    const root = document.createElement("div");
-    root.appendChild(el);
-    this.homeMarker = new maplibregl.Marker({ element: root, anchor: "center" }).setLngLat([0, 0]).addTo(map);
   }
 
   /** Load the tiles and start the map. Rejects when WebGL is unavailable. */
@@ -295,8 +350,11 @@ export class RegionMap {
         regions: { type: "vector", url: `pmtiles://${ARCHIVE_KEY}`, promoteId: "id", maxzoom: MAX_TILE_ZOOM },
         capitals: { type: "geojson", data: capitals },
         ring: { type: "geojson", data: emptyCollection() },
+        home: { type: "geojson", data: emptyCollection() },
         stations: { type: "geojson", data: emptyCollection() },
-        clusters: { type: "geojson", data: emptyCollection() },
+        detection: { type: "geojson", data: emptyCollection() },
+        intensity: { type: "geojson", data: emptyCollection() },
+        hex: { type: "geojson", data: emptyCollection() },
         waves: { type: "geojson", data: emptyCollection() },
       },
       layers: [
@@ -319,6 +377,46 @@ export class RegionMap {
           paint: {
             "fill-color": ["coalesce", ["feature-state", "color"], "rgba(0,0,0,0)"],
             "fill-opacity": ["coalesce", ["feature-state", "alpha"], 0],
+          },
+        },
+        {
+          // Modelled felt area: nested MMI bands around the current hypocenter.
+          id: "intensity-fill",
+          type: "fill",
+          source: "intensity",
+          paint: {
+            "fill-color": ["get", "color"],
+            "fill-opacity": 0.24,
+          },
+        },
+        {
+          id: "intensity-line",
+          type: "line",
+          source: "intensity",
+          paint: {
+            "line-color": ["get", "color"],
+            "line-width": 1,
+            "line-opacity": 0.5,
+          },
+        },
+        {
+          // Small-quake shakemap: a mosaic of MMI-coloured hexagons.
+          id: "hex-fill",
+          type: "fill",
+          source: "hex",
+          paint: {
+            "fill-color": ["get", "color"],
+            "fill-opacity": 0.55,
+          },
+        },
+        {
+          id: "hex-line",
+          type: "line",
+          source: "hex",
+          paint: {
+            "line-color": "rgba(9,13,19,0.62)",
+            "line-width": 0.5,
+            "line-opacity": 0.55,
           },
         },
         {
@@ -372,6 +470,30 @@ export class RegionMap {
           paint: { "line-color": "#2D7FF9", "line-width": 1.1, "line-opacity": 0.34 },
         },
         {
+          // GlobalQuake-style event halo: a ring under every station that is
+          // currently in event mode, coloured by its current level.
+          id: "stations-event-ring",
+          type: "circle",
+          source: "stations",
+          filter: ["==", ["get", "eventMode"], true],
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 1.5, 5, 6, 10, 10, 14],
+            "circle-color": "rgba(0,0,0,0)",
+            "circle-stroke-width": 1.7,
+            "circle-stroke-color": [
+              "match",
+              ["get", "lvl"],
+              0, "#334155",
+              1, "#22c55e",
+              2, "#facc15",
+              3, "#f97316",
+              4, "#ef4444",
+              "#e879f9",
+            ],
+            "circle-stroke-opacity": 0.82,
+          },
+        },
+        {
           id: "stations-layer",
           type: "symbol",
           source: "stations",
@@ -402,37 +524,28 @@ export class RegionMap {
           },
         },
         {
-          id: "clusters-fill",
-          type: "fill",
-          source: "clusters",
-          paint: {
-            "fill-color": [
-              "match",
-              ["get", "level"],
-              0, "#facc15",
-              1, "#f59e0b",
-              2, "#f97316",
-              "#ef4444",
-            ],
-            "fill-opacity": 0.14,
+          // Home: one simple cross, rendered by WebGL instead of a DOM marker.
+          id: "home-cross-layer",
+          type: "symbol",
+          source: "home",
+          layout: {
+            "icon-image": "home-cross",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+            "icon-anchor": "center",
+            "icon-size": ["interpolate", ["linear"], ["zoom"], 2, 0.85, 7, 1.25],
           },
         },
         {
-          id: "clusters-ring",
+          // JQuake-style detection area: a crisp green rectangle around the
+          // stations that triggered an unconfirmed detection.
+          id: "detection-area",
           type: "line",
-          source: "clusters",
+          source: "detection",
           paint: {
-            "line-color": [
-              "match",
-              ["get", "level"],
-              0, "#facc15",
-              1, "#f59e0b",
-              2, "#f97316",
-              "#ef4444",
-            ],
-            "line-width": 2,
-            "line-dasharray": [3, 2],
-            "line-opacity": 0.9,
+            "line-color": "#35E06B",
+            "line-width": 2.5,
+            "line-opacity": 0.95,
           },
         },
         {
@@ -442,7 +555,7 @@ export class RegionMap {
           filter: ["==", ["get", "wave"], "S"],
           paint: {
             "fill-color": "#E5484D",
-            "fill-opacity": ["*", ["coalesce", ["get", "alpha"], 0], 0.09],
+            "fill-opacity": ["*", ["coalesce", ["get", "alpha"], 0], 0.14],
           },
         },
         {
@@ -453,9 +566,9 @@ export class RegionMap {
           layout: { "line-cap": "round" },
           paint: {
             "line-color": "#2D7FF9",
-            "line-width": 2.0,
+            "line-width": 2.4,
             "line-dasharray": [2, 2],
-            "line-opacity": ["coalesce", ["get", "alpha"], 0],
+            "line-opacity": ["*", ["coalesce", ["get", "alpha"], 0], 0.95],
           },
         },
         {
@@ -466,7 +579,7 @@ export class RegionMap {
           layout: { "line-cap": "round" },
           paint: {
             "line-color": "#E5484D",
-            "line-width": 2.8,
+            "line-width": 3.4,
             "line-dasharray": [3, 2],
             "line-opacity": ["coalesce", ["get", "alpha"], 0],
           },
@@ -598,9 +711,18 @@ export class RegionMap {
     this.map.getCanvas().style.cursor = on ? "crosshair" : "";
   }
 
-  /** Home marker and alert radius ring; optionally centres to world or home view. */
+  /** Home cross and alert radius ring; optionally centres to world or home view. */
   setHome(lat: number, lon: number, radiusKm: number, centreMode: "world" | "home" | "none"): void {
-    this.homeMarker.setLngLat([lon, lat]);
+    (this.map.getSource("home") as maplibregl.GeoJSONSource | undefined)?.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Point", coordinates: [wrapLon(lon), lat] },
+        },
+      ],
+    });
     (this.map.getSource("ring") as maplibregl.GeoJSONSource | undefined)?.setData(circlePolygon(lat, lon, radiusKm));
     if (centreMode === "home") {
       this.map.jumpTo({ center: [lon, lat], zoom: HOME_ZOOM });
@@ -621,23 +743,36 @@ export class RegionMap {
 
   /** Render live GlobalQuake colored station dots on the WebGL layer. */
   setStations(tuples: StationTuple[], visible: boolean): void {
+    this.stationTuples = tuples;
+    this.stationVisible = visible;
+    this.rebuildStations();
+  }
+
+  private rebuildStations(): void {
     if (this.map.getLayer("stations-layer")) {
-      this.map.setLayoutProperty("stations-layer", "visibility", visible ? "visible" : "none");
+      this.map.setLayoutProperty("stations-layer", "visibility", this.stationVisible ? "visible" : "none");
     }
     const src = this.map.getSource("stations") as maplibregl.GeoJSONSource | undefined;
-    if (!src || !visible) return;
+    if (!src || !this.stationVisible) return;
 
-    const features: GeoJSON.Feature[] = new Array(tuples.length);
-    for (let i = 0; i < tuples.length; i++) {
-      const [lon, lat, ratio, flags, code] = tuples[i];
+    const gate = this.stationGate;
+    const now = Date.now();
+    const features: GeoJSON.Feature[] = new Array(this.stationTuples.length);
+    for (let i = 0; i < this.stationTuples.length; i++) {
+      const [lon, lat, ratio, flags, code] = this.stationTuples[i];
+      const hasData = (flags & 2) !== 0;
+      const ahead = gate ? this.stationAheadOfWave(lat, lon, gate, now) : false;
       features[i] = {
         type: "Feature",
         properties: {
           code,
           ratio,
           eventMode: (flags & 1) !== 0,
-          hasData: (flags & 2) !== 0,
-          lvl: stationLevel(ratio, flags),
+          hasData,
+          // A station that has not been reached by the S wave yet stays in its
+          // "receiving" colour instead of flashing the live detection colour
+          // ahead of the wavefront.
+          lvl: ahead ? (hasData ? 1 : 0) : stationLevel(ratio, flags),
         },
         geometry: { type: "Point", coordinates: [wrapLon(lon), lat] },
       };
@@ -645,15 +780,121 @@ export class RegionMap {
     src.setData({ type: "FeatureCollection", features });
   }
 
-  /** Render active GlobalQuake detection clusters before hypocenter lock. */
-  setClusters(clusters: Cluster[]): void {
-    const src = this.map.getSource("clusters") as maplibregl.GeoJSONSource | undefined;
+  private stationAheadOfWave(lat: number, lon: number, gate: StationWaveGate, nowMs: number): boolean {
+    const distKm = gcdKm(gate.lat, gate.lon, lat, lon);
+    if (distKm > gate.maxKm) return false;
+    return (nowMs - gate.originMs) / 1000 < waveTimeByDistance(gate.depthKm, distKm, "S");
+  }
+
+  /** Move the S-wave gate; rebuilds at most once per second while it travels. */
+  setStationWaveGate(gate: StationWaveGate | null): void {
+    const sig = gate ? `${gate.lat}|${gate.lon}|${gate.depthKm}|${gate.originMs}|${gate.maxKm}` : "";
+    const sec = gate ? Math.floor((Date.now() - gate.originMs) / 1000) : -1;
+    if (sig === this.stationGateSig && sec === this.stationGateSec) return;
+    this.stationGateSig = sig;
+    this.stationGateSec = sec;
+    this.stationGate = gate;
+    if (this.stationTuples.length > 0) this.rebuildStations();
+  }
+
+  /** Render JQuake-style detection areas while the movement is still unconfirmed. */
+  setDetectionAreas(areas: DetectionArea[]): void {
+    const src = this.map.getSource("detection") as maplibregl.GeoJSONSource | undefined;
     if (!src) return;
-    const features: GeoJSON.Feature[] = clusters.map((c) => ({
+    const features: GeoJSON.Feature[] = areas.map((a) => ({
       type: "Feature",
-      properties: { level: c.level },
-      geometry: circlePolygon(c.lat, c.lon, 35 + c.level * 30, 64),
+      properties: {},
+      geometry: {
+        type: "Polygon",
+        coordinates: [
+          [
+            [a.minLon, a.minLat],
+            [a.maxLon, a.minLat],
+            [a.maxLon, a.maxLat],
+            [a.minLon, a.maxLat],
+            [a.minLon, a.minLat],
+          ],
+        ],
+      },
     }));
+    src.setData({ type: "FeatureCollection", features });
+    this.syncClusterMarkers(areas);
+  }
+
+  /** "?" marker at every unconfirmed cluster centroid, alongside its green area. */
+  private syncClusterMarkers(areas: DetectionArea[]): void {
+    const live = new Set<string>();
+    for (const area of areas) {
+      if (!area.uuid || typeof area.lat !== "number" || typeof area.lon !== "number") continue;
+      if (!Number.isFinite(area.lat) || !Number.isFinite(area.lon)) continue;
+      live.add(area.uuid);
+      let marker = this.clusterMarkers.get(area.uuid);
+      if (!marker) {
+        const root = document.createElement("div");
+        const inner = document.createElement("div");
+        inner.className = "cluster-marker";
+        inner.title = "Movimiento detectado sin confirmar";
+        const q = document.createElement("span");
+        q.className = "cluster-q";
+        q.textContent = "?";
+        const tag = document.createElement("span");
+        tag.className = "cluster-tag";
+        inner.append(q, tag);
+        root.appendChild(inner);
+        marker = new maplibregl.Marker({ element: root, anchor: "center" })
+          .setLngLat([wrapLon(area.lon), area.lat])
+          .addTo(this.map);
+        this.clusterMarkers.set(area.uuid, marker);
+      } else {
+        marker.setLngLat([wrapLon(area.lon), area.lat]);
+      }
+      const tag = marker.getElement().querySelector(".cluster-tag");
+      if (tag) tag.textContent = `M? · Nivel ${area.level ?? 0}`;
+    }
+    for (const [uuid, marker] of this.clusterMarkers) {
+      if (!live.has(uuid)) {
+        marker.remove();
+        this.clusterMarkers.delete(uuid);
+      }
+    }
+  }
+
+  /** Draw the small-quake MMI hexagon mosaic. */
+  setHexShakemap(cells: HexCell[]): void {
+    const src = this.map.getSource("hex") as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    const features: GeoJSON.Feature[] = cells.map((cell) => ({
+      type: "Feature",
+      properties: { color: cell.color, mmi: cell.mmi },
+      geometry: { type: "Polygon", coordinates: [cell.ring] },
+    }));
+    src.setData({ type: "FeatureCollection", features });
+  }
+
+  /** Draw the nested MMI bands that show how far each quake is felt. */
+  setIntensityField(fields: QuakeIntensityField[]): void {
+    const src = this.map.getSource("intensity") as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    const features: GeoJSON.Feature[] = [];
+    for (const field of fields) {
+      const rings = [...field.rings]
+        .filter((ring) => ring.radiusKm > 0.5)
+        .sort((a, b) => b.radiusKm - a.radiusKm);
+      for (let i = 0; i < rings.length; i++) {
+        const outer = circlePolygon(field.lat, field.lon, rings[i].radiusKm, 128);
+        const coordinates = [outer.coordinates[0]];
+        if (i + 1 < rings.length) {
+          const inner = circlePolygon(field.lat, field.lon, rings[i + 1].radiusKm, 128);
+          // The hole must wind opposite to the outer ring for even-odd filling.
+          coordinates.push([...inner.coordinates[0]].reverse());
+        }
+        features.push({
+          type: "Feature",
+          properties: { color: rings[i].color, mmi: rings[i].mmi },
+          geometry: { type: "Polygon", coordinates },
+        });
+      }
+    }
     src.setData({ type: "FeatureCollection", features });
   }
 

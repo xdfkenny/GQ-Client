@@ -1,0 +1,81 @@
+/* VREM EEW client — dark seismic monitoring workstation */
+:root {
+  color-scheme: dark;
+  --bg: #090d13;
+  --panel: #0f151e;
+  --surface: #151d29;
+  --surface-hover: #1b2534;
+  --line: #212c3b;
+  --line-strong: #2d3b4e;
+  --text: #e2e8f0;
+  --muted: #8b9bb0;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --danger: #e5484d;
+  --warn: #f5a524;
+  --ok: #34c759;
+  --drill: #7c3aed;
+  --drill-soft: #c4b5fd;
+
+  --sev-info: #2d7ff9;
+  --sev-advisory: #f5a524;
+  --sev-warning: #e5484d;
+  --sev-critical: #b42318;
+  --sev-cancel: #6b7280;
+  --sev-ok: #34c759;
+  --sev-drill: #7c3aed;
+
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  --z-overlay: 5;
+  --z-banner: 20;
+  --z-modal: 40;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family:
+    "Segoe UI Variable",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+

@@ -1,0 +1,100 @@
+/* MapLibre controls in the dark theme (specificity >= 0,2,0 to override MapLibre CSS) */
+.maplibregl-ctrl.maplibregl-ctrl-group {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-group button {
+  background-color: var(--panel);
+  width: 28px;
+  height: 28px;
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-group button:hover {
+  background-color: var(--surface-hover);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--line);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.88);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgba(15, 21, 30, 0.9) !important;
+  color: var(--muted) !important;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 11px;
+  margin: 0 10px 10px 0 !important;
+  min-height: 24px;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner {
+  padding: 2px 6px;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner {
+  padding: 3px 26px 3px 8px;
+}
+
+.maplibregl-ctrl-attrib button.maplibregl-ctrl-attrib-button {
+  background-color: transparent !important;
+  filter: invert(0.85);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-attrib a,
+.maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: #93c5fd !important;
+  text-decoration: none;
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-attrib a:hover,
+.maplibregl-ctrl-attrib.maplibregl-compact a:hover {
+  text-decoration: underline;
+}
+
+.maplibregl-popup-content {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.map-popup-title {
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.map-popup-detail {
+  color: var(--text);
+  margin-top: 2px;
+}
+
+.map-popup-sub {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--line-strong);
+}
+
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--line-strong);
+}
+

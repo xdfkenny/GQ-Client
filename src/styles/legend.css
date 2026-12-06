@@ -1,0 +1,134 @@
+/* collapsible bottom-left station + wave + MMI legend */
+.legend-dock {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: calc(100% - 360px);
+}
+
+.legend-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 21, 30, 0.92);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.legend-toggle:hover {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+
+.legend-chevron {
+  color: var(--muted);
+}
+
+.map-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(15, 21, 30, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 9px;
+  pointer-events: none;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.legend-mmi-row {
+  padding-top: 3px;
+  border-top: 1px solid var(--line);
+  gap: 4px;
+}
+
+.legend-mmi-chip {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.legend-x-mark {
+  color: #e5484d;
+  font-weight: 900;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.legend-title {
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.4px;
+}
+
+.legend-sep {
+  color: var(--line-strong);
+}
+
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-tri {
+  width: 9px;
+  height: 8px;
+  display: inline-block;
+  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+}
+
+.legend-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.legend-waves {
+  padding-top: 3px;
+  border-top: 1px solid var(--line);
+}
+
+.legend-line {
+  width: 12px;
+  height: 0;
+  border-top: 2px dashed;
+}
+
+.legend-line.is-p {
+  border-color: #2d7ff9;
+}
+
+.legend-line.is-s {
+  border-color: #e5484d;
+}
+
+.legend-home-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2d7ff9;
+  border: 1.5px solid #ffffff;
+}
+

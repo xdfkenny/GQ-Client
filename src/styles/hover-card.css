@@ -1,0 +1,52 @@
+/* region / station hover card (top-right so it never covers Alert Card) */
+.hover-card {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  background: rgba(15, 21, 30, 0.94);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 11px;
+  pointer-events: none;
+  z-index: var(--z-overlay);
+  max-width: 320px;
+}
+
+.hover-card.below-strip {
+  top: 38px;
+}
+
+.hover-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hover-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hover-iso {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.hover-iso.is-event {
+  color: #fed7aa;
+  background: rgba(249, 115, 22, 0.22);
+  border-color: rgba(249, 115, 22, 0.5);
+}
+
+.hover-meta {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
