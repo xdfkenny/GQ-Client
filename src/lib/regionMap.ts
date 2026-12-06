@@ -573,7 +573,7 @@ export class RegionMap {
           filter: ["==", ["get", "wave"], "S"],
           paint: {
             "fill-color": "#E5484D",
-            "fill-opacity": ["*", ["coalesce", ["get", "alpha"], 0], 0.14],
+            "fill-opacity": ["*", ["coalesce", ["get", "alpha"], 0], 0.06],
           },
         },
         {

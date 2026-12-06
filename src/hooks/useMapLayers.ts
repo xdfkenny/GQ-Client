@@ -139,12 +139,23 @@ export function useMapLayers({ mapReady, liveQuakes, primaryQuake, regionCenters
     for (const eq of liveQuakes) {
       const elapsed = (now - eq.origin) / 1000;
       const depth = Math.max(eq.depth || 10, 1);
-      const maxR = visualWaveRadiusKm({ lat: eq.lat, lon: eq.lon, depth, mag: eq.magnitude });
-      const pR = Math.min(radiusForTravel(depth, elapsed, "P"), maxR);
-      const sR = Math.min(radiusForTravel(depth, elapsed, "S"), maxR);
-      const fade = (r: number) => (maxR > 0 && r > 0 ? Math.max(0.25, 1 - r / maxR) : 0);
-      if (pR > 0) rings.push({ lat: eq.lat, lon: eq.lon, wave: "P", radiusKm: pR, alpha: fade(pR) });
-      if (sR > 0) rings.push({ lat: eq.lat, lon: eq.lon, wave: "S", radiusKm: sR, alpha: fade(sR) });
+      // The ring keeps advancing (it never freezes at the felt radius), but
+      // once it is past the felt area it fades out over a margin. Small
+      // events therefore disappear on their own, like GlobalQuake, instead of
+      // leaving a giant circle on the map for minutes.
+      const feltR = visualWaveRadiusKm({ lat: eq.lat, lon: eq.lon, depth, mag: eq.magnitude });
+      const outerR = feltR + Math.max(200, eq.magnitude * 40);
+      const pR = radiusForTravel(depth, elapsed, "P", 2500);
+      const sR = radiusForTravel(depth, elapsed, "S", 2500);
+      const fade = (r: number) => {
+        if (r <= 0 || r >= outerR) return 0;
+        if (r <= feltR) return 1;
+        return 1 - (r - feltR) / (outerR - feltR);
+      };
+      const pA = fade(pR);
+      const sA = fade(sR);
+      if (pA > 0.01) rings.push({ lat: eq.lat, lon: eq.lon, wave: "P", radiusKm: pR, alpha: pA });
+      if (sA > 0.01) rings.push({ lat: eq.lat, lon: eq.lon, wave: "S", radiusKm: sR, alpha: sA });
     }
     return rings;
   }, [liveQuakes, clock]);

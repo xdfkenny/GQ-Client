@@ -90,6 +90,8 @@ export function useCinematicDirector({
     if (q) {
       const depth = Math.max(q.depth || 10, 1);
       const elapsed = Math.max(0, (now - q.origin) / 1000);
+      // The camera stays with the felt/visible area; it must not zoom out for
+      // a wavefront that has already faded away.
       const sR = Math.min(
         radiusForTravel(depth, elapsed, "S"),
         visualWaveRadiusKm({ lat: q.lat, lon: q.lon, depth, mag: q.magnitude }),

@@ -65,17 +65,21 @@ export function quakeHexShakemap(eq: Quake): HexCell[] {
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const cells: HexCell[] = [];
+    // Flat-top hex tiling: columns spaced 1.5 * size, rows sqrt(3) * size,
+    // and every odd column shifted vertically by half a row. Offsetting rows
+    // horizontally instead leaves diamond-shaped gaps.
     const dx = 1.5 * sizeKm;
     const dy = Math.sqrt(3) * sizeKm;
     const radius = felt + sizeKm * 2;
-    const n = Math.ceil(radius / dy) + 1;
+    const nx = Math.ceil(radius / dx) + 1;
+    const ny = Math.ceil(radius / dy) + 1;
     let overflow = false;
 
-    for (let row = -n; row <= n && !overflow; row++) {
-      const cy = row * dy;
-      const offset = (row & 1) !== 0 ? dx / 2 : 0;
-      for (let col = -n; col <= n; col++) {
-        const cx = col * dx + offset;
+    for (let col = -nx; col <= nx && !overflow; col++) {
+      const cx = col * dx;
+      const offset = (col & 1) !== 0 ? dy / 2 : 0;
+      for (let row = -ny; row <= ny; row++) {
+        const cy = row * dy + offset;
         if (Math.hypot(cx, cy) > radius) continue;
         const lat = eq.lat + cy / KM_PER_DEG;
         const lon = eq.lon + cx / (KM_PER_DEG * cosLat);

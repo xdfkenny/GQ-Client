@@ -1,6 +1,11 @@
 import { gcdKm } from "@/lib/geo";
 import type { Quake } from "@/lib/status";
 
+/** Strongest first; newest first on a magnitude tie. Used by the card and camera. */
+export function sortLiveQuakes(list: Quake[]): Quake[] {
+  return [...list].sort((a, b) => b.magnitude - a.magnitude || b.origin - a.origin);
+}
+
 /** Stable list key for a quake: prefers the server uuid. */
 export function quakeId(q: Quake, fallbackIndex: number): string {
   return String(q.uuid ?? `q-${fallbackIndex}-${q.origin}`);
