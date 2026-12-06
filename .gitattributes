@@ -1,0 +1,15 @@
+# Binary assets: never diff, merge or convert as text.
+*.wav       binary
+*.pmtiles   binary
+*.png       binary
+*.ico       binary
+*.icns      binary
+*.jpg       binary
+*.woff2     binary
+
+# Large generated artefacts: keep diffs readable.
+package-lock.json                 linguist-generated=true
+public/geo/regions.pmtiles        linguist-generated=true
+public/geo/centers.json           linguist-generated=true
+public/geo/credits.json           linguist-generated=true
+src/data/time.json                linguist-generated=true
