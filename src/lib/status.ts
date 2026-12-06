@@ -114,8 +114,7 @@ function clamp(n: unknown, min: number, max: number, fallback: number): number {
 
 export function sanitizeSettings(raw: Partial<Settings> | null | undefined): Settings {
   const src = raw ?? {};
-  const normServer =
-    typeof src.server === "string" ? normalizeServerInput(src.server) : "";
+  const normServer = typeof src.server === "string" ? normalizeServerInput(src.server) : "";
   return {
     server: normServer || DEFAULT_SETTINGS.server,
     homeLat: clamp(src.homeLat, -90, 90, DEFAULT_SETTINGS.homeLat),
@@ -123,19 +122,10 @@ export function sanitizeSettings(raw: Partial<Settings> | null | undefined): Set
     minMag: clamp(src.minMag, 0, 9.5, DEFAULT_SETTINGS.minMag),
     maxKm: clamp(src.maxKm, 20, 10000, DEFAULT_SETTINGS.maxKm),
     volume: clamp(src.volume, 0, 1, DEFAULT_SETTINGS.volume),
-    longCountdown:
-      typeof src.longCountdown === "boolean"
-        ? src.longCountdown
-        : DEFAULT_SETTINGS.longCountdown,
+    longCountdown: typeof src.longCountdown === "boolean" ? src.longCountdown : DEFAULT_SETTINGS.longCountdown,
     sound: typeof src.sound === "boolean" ? src.sound : DEFAULT_SETTINGS.sound,
-    cinematicMode:
-      typeof src.cinematicMode === "boolean"
-        ? src.cinematicMode
-        : DEFAULT_SETTINGS.cinematicMode,
-    showStations:
-      typeof src.showStations === "boolean"
-        ? src.showStations
-        : DEFAULT_SETTINGS.showStations,
+    cinematicMode: typeof src.cinematicMode === "boolean" ? src.cinematicMode : DEFAULT_SETTINGS.cinematicMode,
+    showStations: typeof src.showStations === "boolean" ? src.showStations : DEFAULT_SETTINGS.showStations,
     defaultView: src.defaultView === "home" ? "home" : "world",
   };
 }

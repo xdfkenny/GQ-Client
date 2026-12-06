@@ -35,24 +35,28 @@ function probeHttpStatus(
       settled = true;
       resolve(res);
     };
-    const req = http.get(`http://${hostPort}/api/status`, { timeout: timeoutMs }, (resp: {
-      statusCode?: number;
-      setEncoding: (enc: string) => void;
-      on: (ev: string, fn: (chunk?: string) => void) => void;
-    }) => {
-      let data = "";
-      resp.setEncoding("utf8");
-      resp.on("data", (chunk?: string) => {
-        if (chunk) data += chunk;
-      });
-      resp.on("end", () => {
-        if ((resp.statusCode ?? 0) >= 200 && (resp.statusCode ?? 0) < 300) {
-          finish({ ok: true, body: data });
-        } else {
-          finish({ ok: false, error: `HTTP ${resp.statusCode ?? 502}` });
-        }
-      });
-    });
+    const req = http.get(
+      `http://${hostPort}/api/status`,
+      { timeout: timeoutMs },
+      (resp: {
+        statusCode?: number;
+        setEncoding: (enc: string) => void;
+        on: (ev: string, fn: (chunk?: string) => void) => void;
+      }) => {
+        let data = "";
+        resp.setEncoding("utf8");
+        resp.on("data", (chunk?: string) => {
+          if (chunk) data += chunk;
+        });
+        resp.on("end", () => {
+          if ((resp.statusCode ?? 0) >= 200 && (resp.statusCode ?? 0) < 300) {
+            finish({ ok: true, body: data });
+          } else {
+            finish({ ok: false, error: `HTTP ${resp.statusCode ?? 502}` });
+          }
+        });
+      },
+    );
     req.on("timeout", () => {
       req.destroy();
       finish({ ok: false, error: "Tiempo de espera agotado" });

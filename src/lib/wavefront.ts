@@ -12,12 +12,7 @@ const LAT_KM = 111.32;
 
 /** Distance (km) reached by `wave` at `elapsedSec` after origin, inverted from
  *  the travel-time table by bisection (travel time is monotonic in distance). */
-export function radiusForTravel(
-  depthKm: number,
-  elapsedSec: number,
-  wave: "P" | "S",
-  maxKm = 2500,
-): number {
+export function radiusForTravel(depthKm: number, elapsedSec: number, wave: "P" | "S", maxKm = 2500): number {
   if (!(elapsedSec > 0)) return 0;
   if (waveTimeByDistance(depthKm, maxKm, wave) <= elapsedSec) return maxKm;
   let lo = 0;
@@ -32,10 +27,7 @@ export function radiusForTravel(
 
 /** Farthest distance from the epicenter where the quake is still perceivable
  *  (shindo >= 0.5); the wavefronts fade to nothing there. */
-export function energyRadiusKm(
-  eq: { lat: number; lon: number; depth: number; mag: number },
-  maxKm = 3000,
-): number {
+export function energyRadiusKm(eq: { lat: number; lon: number; depth: number; mag: number }, maxKm = 3000): number {
   if (!(eq.mag > 0)) return 0;
   let last = 0;
   for (let r = 25; r <= maxKm; r += 25) {
@@ -61,4 +53,3 @@ export function shindoColor(shindo: number): string {
 export function shindoAlpha(shindo: number): number {
   return Math.min(0.82, 0.3 + Math.max(0, shindo) * 0.09);
 }
-

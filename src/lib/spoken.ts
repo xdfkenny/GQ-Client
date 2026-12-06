@@ -11,10 +11,41 @@
  */
 
 const CLIP_NAMES = [
-  "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
-  "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9",
-  "2x", "3x", "4x", "5x", "6x", "7x", "8x", "9x",
-  "1xx", "2xx", "second", "ding", "arrive", "alert",
+  "0",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "x0",
+  "x1",
+  "x2",
+  "x3",
+  "x4",
+  "x5",
+  "x6",
+  "x7",
+  "x8",
+  "x9",
+  "2x",
+  "3x",
+  "4x",
+  "5x",
+  "6x",
+  "7x",
+  "8x",
+  "9x",
+  "1xx",
+  "2xx",
+  "second",
+  "ding",
+  "arrive",
+  "alert",
 ] as const;
 
 export type ClipName = (typeof CLIP_NAMES)[number];
@@ -140,10 +171,7 @@ export class CountdownPlayer {
     this.volume = volume;
     this.enabled = enabled;
     if (this.masterGain && this.audioCtx) {
-      this.masterGain.gain.setValueAtTime(
-        enabled ? volume : 0,
-        this.audioCtx.currentTime,
-      );
+      this.masterGain.gain.setValueAtTime(enabled ? volume : 0, this.audioCtx.currentTime);
     }
     if (!enabled) {
       this.stopAll();
@@ -303,9 +331,7 @@ export function longParts(n: number, first: boolean): string[] {
   }
   if (n < 100) {
     // "4x" is the digit 四, "x0" is 十, "x5" is 十五: 40 -> 四十秒, 45 -> 四十五秒
-    return ones === 0
-      ? [`${tens}x`, "x0", "second"]
-      : [`${tens}x`, `x${ones}`, "second"];
+    return ones === 0 ? [`${tens}x`, "x0", "second"] : [`${tens}x`, `x${ones}`, "second"];
   }
   return partsOf(n);
 }

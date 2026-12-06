@@ -140,7 +140,9 @@ class JavaWriter {
   }
 
   writeEarthquakeRequest(uuidStr) {
-    if (!/^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$/.test(String(uuidStr || ""))) {
+    if (
+      !/^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}$/.test(String(uuidStr || ""))
+    ) {
       return false;
     }
     this.u8(TC_OBJECT);

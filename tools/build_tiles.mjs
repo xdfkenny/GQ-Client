@@ -14,7 +14,6 @@
 // order fails the build instead of the map.
 import fs from "node:fs";
 import path from "node:path";
-import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "fflate";
 import geojsonvt from "geojson-vt";
@@ -71,7 +70,7 @@ function onHilbert(z, x, y) {
   for (let s = n / 2; s >= 1; s /= 2) {
     const rx = (xy[0] & s) > 0 ? 1 : 0;
     const ry = (xy[1] & s) > 0 ? 1 : 0;
-    d += s * s * (rx * 3 ^ ry);
+    d += s * s * ((rx * 3) ^ ry);
     rotate(n, xy, rx, ry);
   }
   return d;
@@ -121,10 +120,7 @@ function i32(buf, off, v) {
 async function main() {
   const t0 = Date.now();
   const credits = readJson("credits.json");
-  const layers = [
-    buildLayer(readJson("admin1.geojson"), "a"),
-    buildLayer(readJson("countries.geojson"), "c"),
-  ];
+  const layers = [buildLayer(readJson("admin1.geojson"), "a"), buildLayer(readJson("countries.geojson"), "c")];
   for (const l of layers) console.log(`${l.name}: ${l.tiles.length} tiles`);
 
   // group the per-zoom tile objects by z/x/y, then encode each tile once
@@ -245,7 +241,9 @@ async function main() {
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, Buffer.concat([header, Buffer.from(rootBytes), metadata, leafData, tileData]));
   const size = fs.statSync(OUT).size;
-  console.log(`wrote ${path.relative(ROOT, OUT)}: ${(size / 1e6).toFixed(1)} MB, ${tileEntries.length} tiles, ${leaves.length} leaves, zoom 0-${MAX_ZOOM}`);
+  console.log(
+    `wrote ${path.relative(ROOT, OUT)}: ${(size / 1e6).toFixed(1)} MB, ${tileEntries.length} tiles, ${leaves.length} leaves, zoom 0-${MAX_ZOOM}`,
+  );
 
   // ------------------------------------------------------------ verification
   // Read the file back with the official reader and compare every tile.
@@ -291,7 +289,7 @@ async function main() {
   const deepZ = MAX_ZOOM + 3;
   let pastMax = 0;
   for (let i = 0; i < 64; i++) {
-    if (await pm.getZxyAttempt(deepZ, i * 7 % (1 << deepZ), 0)) pastMax++;
+    if (await pm.getZxyAttempt(deepZ, (i * 7) % (1 << deepZ), 0)) pastMax++;
   }
   must(pastMax === 0, `${pastMax} tiles exist past maxZoom`);
   const sample = encoded.filter((e) => e.z === MAX_ZOOM).at(-1);
@@ -304,12 +302,20 @@ async function main() {
   protocol.add(pm);
   const viaProtocol = await protocol.tilev4({ url: "pmtiles://regions.pmtiles/0/0/0" }, new AbortController());
   const direct = await pm.getZxy(0, 0, 0);
-  must(viaProtocol && direct && Buffer.from(viaProtocol.data).equals(Buffer.from(direct.data)), "protocol tile equals direct read");
+  must(
+    viaProtocol && direct && Buffer.from(viaProtocol.data).equals(Buffer.from(direct.data)),
+    "protocol tile equals direct read",
+  );
   console.log("official protocol: tile 0/0/0 through Protocol.tilev4 OK");
 
   const perZoom = {};
   for (const t of encoded) perZoom[t.z] = (perZoom[t.z] ?? 0) + t.data.length;
-  console.log("MB by zoom:", Object.entries(perZoom).map(([z, b]) => `z${z}=${(b / 1e6).toFixed(1)}`).join(" "));
+  console.log(
+    "MB by zoom:",
+    Object.entries(perZoom)
+      .map(([z, b]) => `z${z}=${(b / 1e6).toFixed(1)}`)
+      .join(" "),
+  );
   console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 
