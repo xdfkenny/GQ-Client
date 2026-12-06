@@ -18,11 +18,6 @@ export function useHomeMarker({ mapReady, loaded, settings, mapRef }: Args): voi
     if (!mapReady || !loaded) return;
     const first = !centredRef.current;
     centredRef.current = true;
-    mapRef.current?.setHome(
-      settings.homeLat,
-      settings.homeLon,
-      settings.maxKm,
-      first ? settings.defaultView : "none",
-    );
+    mapRef.current?.setHome(settings.homeLat, settings.homeLon, settings.maxKm, first ? settings.defaultView : "none");
   }, [mapReady, loaded, settings.homeLat, settings.homeLon, settings.maxKm, settings.defaultView, mapRef]);
 }

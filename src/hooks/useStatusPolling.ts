@@ -20,13 +20,7 @@ export interface StatusPolling {
  * 1 s polling of the HTTP status endpoint. After two consecutive failures it
  * tries LAN discovery once, so a moved gqproxy reconnects on its own.
  */
-export function useStatusPolling({
-  loaded,
-  server,
-  setError,
-  setDiscoveryNote,
-  runDiscovery,
-}: Args): StatusPolling {
+export function useStatusPolling({ loaded, server, setError, setDiscoveryNote, runDiscovery }: Args): StatusPolling {
   const [status, setStatus] = useState<Status | null>(null);
   const [lastStatusAt, setLastStatusAt] = useState<number | null>(null);
   const triedAutoDiscoverRef = useRef(false);

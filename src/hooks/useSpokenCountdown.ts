@@ -57,5 +57,14 @@ export function useSpokenCountdown({ threat, settings, playerRef, spokenRef }: A
     } else {
       p.play(partsOf(sec), dueMs);
     }
-  }, [homeEewGate, homeQuake, countdown, settings.volume, settings.sound, settings.longCountdown, playerRef, spokenRef]);
+  }, [
+    homeEewGate,
+    homeQuake,
+    countdown,
+    settings.volume,
+    settings.sound,
+    settings.longCountdown,
+    playerRef,
+    spokenRef,
+  ]);
 }

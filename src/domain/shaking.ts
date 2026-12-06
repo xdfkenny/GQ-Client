@@ -45,19 +45,13 @@ import { intensityFloatToMmi, MMI_LEVEL } from "./mmi";
 export const EARTH_R_KM = 6371.008;
 
 /** Great-circle distance in km (spherical law of cosines), as in `math.rs`. */
-export function greatCircleKm(
-  latA: number,
-  lonA: number,
-  latB: number,
-  lonB: number,
-): number {
+export function greatCircleKm(latA: number, lonA: number, latB: number, lonB: number): number {
   const d2r = Math.PI / 180;
   const la = latA * d2r;
   const lna = lonA * d2r;
   const lb = latB * d2r;
   const lnb = lonB * d2r;
-  const cos =
-    Math.sin(la) * Math.sin(lb) + Math.cos(la) * Math.cos(lb) * Math.cos(lna - lnb);
+  const cos = Math.sin(la) * Math.sin(lb) + Math.cos(la) * Math.cos(lb) * Math.cos(lna - lnb);
   // Rounding can push the dot product just outside [-1, 1]; acos would then
   // return NaN for two identical (or exactly antipodal) points.
   return Math.acos(Math.max(-1, Math.min(1, cos))) * EARTH_R_KM;
@@ -77,16 +71,10 @@ function shindoFromPgv(
 ): number {
   const faultLengthKm = 10 ** (0.5 * magW - 1.85) / 2.0;
   const epicentralKm = greatCircleKm(epLat, epLon, ptLat, ptLon);
-  const hypocentralKm =
-    Math.sqrt(depthKm * depthKm + epicentralKm * epicentralKm) - faultLengthKm;
+  const hypocentralKm = Math.sqrt(depthKm * depthKm + epicentralKm * epicentralKm) - faultLengthKm;
   const x = Math.max(hypocentralKm, 3.0);
   const gpv600 =
-    10 **
-    (0.58 * magW +
-      0.0038 * depthKm -
-      1.29 -
-      Math.log10(x + 0.0028 * 10 ** (0.5 * magW)) -
-      0.002 * x);
+    10 ** (0.58 * magW + 0.0038 * depthKm - 1.29 - Math.log10(x + 0.0028 * 10 ** (0.5 * magW)) - 0.002 * x);
   const pgv = gpv600 * 1.31;
   return 2.68 + 1.72 * Math.log10(pgv);
 }

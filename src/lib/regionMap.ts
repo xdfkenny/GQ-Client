@@ -30,11 +30,7 @@ let libsPromise: Promise<void> | null = null;
 
 function ensureMapLibs(): Promise<void> {
   if (!libsPromise) {
-    libsPromise = Promise.all([
-      import("maplibre-gl"),
-      import("maplibre-gl/dist/maplibre-gl.css"),
-      import("pmtiles"),
-    ])
+    libsPromise = Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css"), import("pmtiles")])
       .then(([ml, , pm]) => {
         maplibregl = ml;
         PmtilesArchiveCtor = pm.PMTiles;
@@ -242,11 +238,7 @@ function createHomeCrossImageData(): { width: number; height: number; data: Uint
 function registerStationTriangles(map: MMap): void {
   for (const spec of TRIANGLE_SPECS) {
     if (!map.hasImage(spec.id)) {
-      map.addImage(
-        spec.id,
-        createTriangleImageData(spec.fill, spec.stroke, spec.strokeWidth),
-        { pixelRatio: 2 },
-      );
+      map.addImage(spec.id, createTriangleImageData(spec.fill, spec.stroke, spec.strokeWidth), { pixelRatio: 2 });
     }
   }
   if (!map.hasImage("home-cross")) {
@@ -501,11 +493,16 @@ export class RegionMap {
             "circle-stroke-color": [
               "match",
               ["get", "lvl"],
-              0, "#334155",
-              1, "#22c55e",
-              2, "#facc15",
-              3, "#f97316",
-              4, "#ef4444",
+              0,
+              "#334155",
+              1,
+              "#22c55e",
+              2,
+              "#facc15",
+              3,
+              "#f97316",
+              4,
+              "#ef4444",
               "#e879f9",
             ],
             "circle-stroke-opacity": 0.82,
@@ -532,13 +529,7 @@ export class RegionMap {
             ],
           },
           paint: {
-            "icon-opacity": [
-              "match",
-              ["get", "lvl"],
-              0, 0.48,
-              1, 0.9,
-              0.98,
-            ],
+            "icon-opacity": ["match", ["get", "lvl"], 0, 0.48, 1, 0.9, 0.98],
           },
         },
         {
@@ -669,24 +660,15 @@ export class RegionMap {
       const nextId = f.id ?? null;
       if (region.hoveredId !== nextId) {
         if (region.hoveredId !== null) {
-          map.setFeatureState(
-            { source: "regions", sourceLayer: "a", id: region.hoveredId },
-            { hover: false },
-          );
+          map.setFeatureState({ source: "regions", sourceLayer: "a", id: region.hoveredId }, { hover: false });
         }
         if (nextId !== null) {
-          map.setFeatureState(
-            { source: "regions", sourceLayer: "a", id: nextId },
-            { hover: true },
-          );
+          map.setFeatureState({ source: "regions", sourceLayer: "a", id: nextId }, { hover: true });
         }
         region.hoveredId = nextId;
       }
       const p = f.properties as { name?: string; iso?: string };
-      const state =
-        nextId !== null
-          ? map.getFeatureState({ source: "regions", sourceLayer: "a", id: nextId })
-          : null;
+      const state = nextId !== null ? map.getFeatureState({ source: "regions", sourceLayer: "a", id: nextId }) : null;
       region.onHover?.({
         name: p.name ?? "",
         iso: p.iso ?? "",
@@ -698,10 +680,7 @@ export class RegionMap {
     map.on("mouseleave", "land", () => {
       map.getCanvas().style.cursor = region.pickMode ? "crosshair" : "";
       if (region.hoveredId !== null) {
-        map.setFeatureState(
-          { source: "regions", sourceLayer: "a", id: region.hoveredId },
-          { hover: false },
-        );
+        map.setFeatureState({ source: "regions", sourceLayer: "a", id: region.hoveredId }, { hover: false });
         region.hoveredId = null;
       }
       region.onHover?.(null);
@@ -709,10 +688,7 @@ export class RegionMap {
 
     map.on("click", (e: MaplibreTypes.MapMouseEvent) => {
       if (!region.pickMode) return;
-      region.onPickHome?.(
-        Number(e.lngLat.lat.toFixed(5)),
-        Number(wrapLon(e.lngLat.lng).toFixed(5)),
-      );
+      region.onPickHome?.(Number(e.lngLat.lat.toFixed(5)), Number(wrapLon(e.lngLat.lng).toFixed(5)));
     });
 
     await new Promise<void>((resolve, reject) => {
@@ -897,9 +873,7 @@ export class RegionMap {
     if (!src) return;
     const features: GeoJSON.Feature[] = [];
     for (const field of fields) {
-      const rings = [...field.rings]
-        .filter((ring) => ring.radiusKm > 0.5)
-        .sort((a, b) => b.radiusKm - a.radiusKm);
+      const rings = [...field.rings].filter((ring) => ring.radiusKm > 0.5).sort((a, b) => b.radiusKm - a.radiusKm);
       for (let i = 0; i < rings.length; i++) {
         const outer = circlePolygon(field.lat, field.lon, rings[i].radiusKm, 128);
         const coordinates = [outer.coordinates[0]];
@@ -964,9 +938,7 @@ export class RegionMap {
         this.onSelectQuake?.(q.id);
       });
 
-      const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setDOMContent(
-        buildPopupNode(q),
-      );
+      const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setDOMContent(buildPopupNode(q));
       const marker = new maplibregl.Marker({ element: el, anchor: "center" })
         .setLngLat(lngLat)
         .setPopup(popup)
@@ -979,10 +951,7 @@ export class RegionMap {
   /** Colour every region by how hard it shakes; null clears the colours. */
   setChoropleth(styles: Map<string, RegionStyle & { label?: string }> | null): void {
     for (const id of this.coloredIds) {
-      this.map.setFeatureState(
-        { source: "regions", sourceLayer: "a", id },
-        { color: null, alpha: null, label: null },
-      );
+      this.map.setFeatureState({ source: "regions", sourceLayer: "a", id }, { color: null, alpha: null, label: null });
     }
     this.coloredIds.clear();
     if (!styles) return;
@@ -994,9 +963,7 @@ export class RegionMap {
 
   /** Move the camera so both home and the epicentre are in view. */
   focus(lat: number, lon: number, homeLat: number, homeLon: number): void {
-    const b = new maplibregl.LngLatBounds()
-      .extend([wrapLon(lon), lat])
-      .extend([homeLon, homeLat]);
+    const b = new maplibregl.LngLatBounds().extend([wrapLon(lon), lat]).extend([homeLon, homeLat]);
     this.map.fitBounds(b, { padding: 110, maxZoom: 6.4, duration: 1400 });
   }
 

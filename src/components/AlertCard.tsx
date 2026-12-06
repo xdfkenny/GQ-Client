@@ -72,12 +72,7 @@ export function AlertCard({
 
         <div className="alert-header-right">
           {!homeEewGate && liveQuakeCount > 1 && (
-            <button
-              type="button"
-              className="alert-header-btn"
-              onClick={onNextCard}
-              title="Ver otro sismo activo"
-            >
+            <button type="button" className="alert-header-btn" onClick={onNextCard} title="Ver otro sismo activo">
               {(liveCardIdx % liveQuakeCount) + 1}/{liveQuakeCount}
             </button>
           )}
@@ -128,9 +123,7 @@ export function AlertCard({
                     </span>
                   </div>
                   <div
-                    className={
-                      "ps-box is-s" + (cardCountdown.sSec > 0 && cardCountdown.sSec <= 10 ? " is-urgent" : "")
-                    }
+                    className={"ps-box is-s" + (cardCountdown.sSec > 0 && cardCountdown.sSec <= 10 ? " is-urgent" : "")}
                   >
                     <span className="ps-lbl">Onda S{etaRecalculating ? " · recalculando" : ""}</span>
                     <span className="ps-val">
@@ -150,9 +143,7 @@ export function AlertCard({
                   </div>
                   <div className="ps-box is-neutral">
                     <span className="ps-lbl">En curso</span>
-                    <span className="ps-val">
-                      hace {Math.max(0, Math.round((nowMs - cardQuake.origin) / 1000))} s
-                    </span>
+                    <span className="ps-val">hace {Math.max(0, Math.round((nowMs - cardQuake.origin) / 1000))} s</span>
                   </div>
                 </div>
               )}

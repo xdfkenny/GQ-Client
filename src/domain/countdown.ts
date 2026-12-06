@@ -30,9 +30,7 @@ const timeTable = timeJson as unknown as TimeTable;
 /** Farthest distance the travel-time table actually models. Past this the
  *  lookup would silently return the last row's time, so a countdown "to the
  *  S wave" would be a fabricated ETA (and could fire minutes after origin). */
-const MAX_TABLE_KM = Math.max(
-  ...Object.values(timeTable).map((rows) => rows[rows.length - 1]?.R ?? 0),
-);
+const MAX_TABLE_KM = Math.max(...Object.values(timeTable).map((rows) => rows[rows.length - 1]?.R ?? 0));
 
 export interface CountdownResult {
   /** distance epicenter → location (km) */
@@ -55,9 +53,7 @@ export interface CountdownResult {
 
 function closestDepth(depthKm: number): string {
   const keys = Object.keys(timeTable).map(Number);
-  return keys.reduce((prev, curr) =>
-    Math.abs(curr - depthKm) < Math.abs(prev - depthKm) ? curr : prev,
-  ).toString();
+  return keys.reduce((prev, curr) => (Math.abs(curr - depthKm) < Math.abs(prev - depthKm) ? curr : prev)).toString();
 }
 
 /**

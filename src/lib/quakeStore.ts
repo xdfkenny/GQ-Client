@@ -22,10 +22,7 @@ export function findDuplicateQuakeIndex(list: Quake[], candidate: Quake): number
       continue;
     }
     // Fallback only for entries without a UUID (e.g. some HTTP/USGS feeds).
-    if (
-      Math.abs(q.origin - candidate.origin) < 120_000 &&
-      gcdKm(q.lat, q.lon, candidate.lat, candidate.lon) < 350
-    ) {
+    if (Math.abs(q.origin - candidate.origin) < 120_000 && gcdKm(q.lat, q.lon, candidate.lat, candidate.lon) < 350) {
       return i;
     }
   }
@@ -34,21 +31,16 @@ export function findDuplicateQuakeIndex(list: Quake[], candidate: Quake): number
 
 /** Whether `candidate` is a newer revision of `existing`. */
 export function shouldReplaceQuake(existing: Quake, candidate: Quake): boolean {
-  const eRev =
-    typeof existing.revision === "number" && Number.isFinite(existing.revision) ? existing.revision : null;
+  const eRev = typeof existing.revision === "number" && Number.isFinite(existing.revision) ? existing.revision : null;
   const cRev =
     typeof candidate.revision === "number" && Number.isFinite(candidate.revision) ? candidate.revision : null;
   if (eRev !== null && cRev !== null && cRev !== eRev) {
     return cRev > eRev;
   }
   const eUpd =
-    typeof existing.last_update === "number" && Number.isFinite(existing.last_update)
-      ? existing.last_update
-      : null;
+    typeof existing.last_update === "number" && Number.isFinite(existing.last_update) ? existing.last_update : null;
   const cUpd =
-    typeof candidate.last_update === "number" && Number.isFinite(candidate.last_update)
-      ? candidate.last_update
-      : null;
+    typeof candidate.last_update === "number" && Number.isFinite(candidate.last_update) ? candidate.last_update : null;
   if (eUpd !== null && cUpd !== null && cUpd !== eUpd) {
     return cUpd > eUpd;
   }

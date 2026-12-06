@@ -226,8 +226,8 @@ export function SettingsModal({
             <span>GQ Live: {liveConnected ? "Conectado" : "Desconectado"}</span>
           </div>
           <p className="diag-note">
-            Dentro de ~70 km del epicentro, las ondas sísmicas pueden llegar antes o al mismo tiempo que la alerta
-            (zona ciega). Datos comunitarios — la agencia oficial (FUNVISIS / USGS) prevalece.
+            Dentro de ~70 km del epicentro, las ondas sísmicas pueden llegar antes o al mismo tiempo que la alerta (zona
+            ciega). Datos comunitarios — la agencia oficial (FUNVISIS / USGS) prevalece.
           </p>
         </div>
 

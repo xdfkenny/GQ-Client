@@ -116,12 +116,7 @@ export function Sidebar({
           // GlobalQuake/JQuake list badges show the strongest shaking the event
           // produces (at the epicentre), not the home MMI: a distant M2 quake
           // still gets a coloured badge.
-          const shaking = estimateShaking(
-            { lat: q.lat, lon: q.lon },
-            { lat: q.lat, lon: q.lon },
-            depth,
-            q.magnitude,
-          );
+          const shaking = estimateShaking({ lat: q.lat, lon: q.lon }, { lat: q.lat, lon: q.lon }, depth, q.magnitude);
           const chipStyle = mmiStyle(shaking.mmi);
           const src = sourceMetaEs(q.source);
           const isSelected = selectedQuakeId === id;
@@ -184,9 +179,7 @@ export function Sidebar({
         {visibleCount === 0 && isConnected && (allCount > 0 || validCount > 0) && (
           <div className="empty-card">
             <div className="empty-title">Sin sismos con este filtro</div>
-            <div className="empty-sub">
-              Última consulta: {lastStatusAt ? formatClock24(lastStatusAt) : "—"}.
-            </div>
+            <div className="empty-sub">Última consulta: {lastStatusAt ? formatClock24(lastStatusAt) : "—"}.</div>
             <div className="empty-actions">
               <button type="button" className="ghost" onClick={onResetFilters}>
                 Mostrar todos

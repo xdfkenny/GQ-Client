@@ -5,9 +5,7 @@ import { dayGroupLabel } from "@/lib/format";
 import { quakeId } from "@/lib/quakeStore";
 import type { Quake } from "@/lib/status";
 
-export type SidebarRow =
-  | { type: "day"; label: string }
-  | { type: "quake"; quake: Quake; id: string };
+export type SidebarRow = { type: "day"; label: string } | { type: "quake"; quake: Quake; id: string };
 
 interface Args {
   archived: Quake[] | undefined;
@@ -46,8 +44,7 @@ export function useArchiveQuakes({
   );
 
   const archivedLocal = useMemo(
-    () =>
-      archivedFiltered.filter((q) => gcdKm(homeLat, homeLon, q.lat, q.lon) <= maxKm).slice(0, 60),
+    () => archivedFiltered.filter((q) => gcdKm(homeLat, homeLon, q.lat, q.lon) <= maxKm).slice(0, 60),
     [archivedFiltered, homeLat, homeLon, maxKm],
   );
 
