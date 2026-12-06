@@ -2,7 +2,7 @@
 
 Desktop earthquake early-warning client for Venezuela, built with **Tauri 2 + React 19 + TypeScript + Vite**.
 
-The app is a *renderer*, not a detector. A GlobalQuake proxy (`gqproxy`) does the picking, association and
+The app is a _renderer_, not a detector. A GlobalQuake proxy (`gqproxy`) does the picking, association and
 location; this client subscribes to that proxy, draws what it reports on a MapLibre map,
 and turns the result into a spoken countdown to the S-wave arrival at the user's home coordinates. No client-side
 detection runs here, and no Java is required on the desktop.
@@ -41,10 +41,10 @@ proxy (gqproxy)                         client
 
 Two interchangeable transports implement the same contract:
 
-| Mode | Status | Live feed | Discovery | Settings storage |
-| --- | --- | --- | --- | --- |
-| Desktop (Tauri) | `invoke("fetch_status")` → Rust `reqwest` | `invoke("get_live_feed")` → TCP stream in `gq_stream.rs` | `invoke("discover_proxy")` | `settings.json` in the app config dir |
-| Browser (`npm run dev`) | `/__proxy_status` | `/__live_feed` → `tools/gq_wire.mjs` | `/__discover_proxy` | `localStorage` key `vrem.settings.v1` |
+| Mode                    | Status                                    | Live feed                                                | Discovery                  | Settings storage                      |
+| ----------------------- | ----------------------------------------- | -------------------------------------------------------- | -------------------------- | ------------------------------------- |
+| Desktop (Tauri)         | `invoke("fetch_status")` → Rust `reqwest` | `invoke("get_live_feed")` → TCP stream in `gq_stream.rs` | `invoke("discover_proxy")` | `settings.json` in the app config dir |
+| Browser (`npm run dev`) | `/__proxy_status`                         | `/__live_feed` → `tools/gq_wire.mjs`                     | `/__discover_proxy`        | `localStorage` key `vrem.settings.v1` |
 
 The Vite dev server mounts those three endpoints as middleware (`vite.config.ts`), so `npm run dev` is a
 complete development environment without compiling Rust. The wire format is GlobalQuake compat v15 (stream magic
@@ -73,17 +73,30 @@ npm run tauri build  # native installer bundle
 
 ## Scripts
 
-| Script | Command | Purpose |
-| --- | --- | --- |
-| `dev` | `vite` | Browser dev server with the proxy middleware |
-| `build` | `tsc && vite build` | Type-check, then bundle to `dist/` |
-| `preview` | `vite preview` | Serve the built bundle |
-| `tauri` | `tauri` | Tauri CLI passthrough (`npm run tauri dev`, `build`, …) |
-| `typecheck` | `tsc --noEmit` | Types only, no output |
-| `lint` | `eslint .` | Lint `src/` and the config files |
-| `lint:fix` | `eslint . --fix` | Lint with autofix |
-| `format` | `prettier --write .` | Format the source tree |
-| `format:check` | `prettier --check .` | Verify formatting in CI |
+| Script         | Command              | Purpose                                                 |
+| -------------- | -------------------- | ------------------------------------------------------- |
+| `dev`          | `vite`               | Browser dev server with the proxy middleware            |
+| `build`        | `tsc && vite build`  | Type-check, then bundle to `dist/`                      |
+| `preview`      | `vite preview`       | Serve the built bundle                                  |
+| `tauri`        | `tauri`              | Tauri CLI passthrough (`npm run tauri dev`, `build`, …) |
+| `typecheck`    | `tsc --noEmit`       | Types only, no output                                   |
+| `lint`         | `eslint .`           | Lint `src/` and the config files                        |
+| `lint:fix`     | `eslint . --fix`     | Lint with autofix                                       |
+| `format`       | `prettier --write .` | Format the source tree                                  |
+| `format:check` | `prettier --check .` | Verify formatting in CI                                 |
+
+### Tooling
+
+ESLint runs on the flat config in `eslint.config.js` (typescript-eslint, react-hooks, react-refresh, with
+`eslint-config-prettier` last so the two tools never fight). It is pinned to ESLint 9 because ESLint 10 requires
+Node `^22.13` and this toolchain runs on 22.12. The React-Compiler rules that `eslint-plugin-react-hooks` ships
+(`purity`, `refs`, `set-state-in-effect`, …) are reported as warnings, not errors: they flag genuine issues in
+`src/App.tsx` that the component refactor is meant to remove, and blocking the build on them today would only
+invite `eslint-disable` comments. `src-tauri/`, `dist/`, `public/` and the raw data dumps are ignored.
+
+Prettier settings live in `.prettierrc.json` (120 columns, double quotes, LF line endings); `.prettierignore`
+skips the generated assets, `package-lock.json` and the 1 MB `src/data/time.json`, so `npm run format` never
+rewrites a machine-produced file.
 
 ## Project layout
 
@@ -122,10 +135,10 @@ Regenerate tiles only when the boundary data changes; the archive is ~54 MB.
 
 `.gitignore` excludes directories that are large or reproducible:
 
-| Path | Why |
-| --- | --- |
-| `node_modules/`, `dist/` | Generated |
-| `src-tauri/target/` | Rust build output, several GB |
+| Path                       | Why                                                         |
+| -------------------------- | ----------------------------------------------------------- |
+| `node_modules/`, `dist/`   | Generated                                                   |
+| `src-tauri/target/`        | Rust build output, several GB                               |
 | `data-src/`, `_downloads/` | Raw upstream dumps (~340 MB) that the pipeline derives from |
 
 A fresh clone builds as-is because the derived `public/geo/regions.pmtiles` is tracked.
@@ -135,18 +148,18 @@ A fresh clone builds as-is because the derived `public/geo/regions.pmtiles` is t
 Settings are saved on change and restored at startup. Values are clamped/sanitised in `src/lib/status.ts`
 before use, so a hand-edited settings file cannot push the app into an invalid state.
 
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `server` | `192.168.100.40:8720` | Proxy address; scheme, trailing slash and `/api/status` are stripped, port defaults to 8720 |
-| `homeLat` / `homeLon` | `10.48304` / `-66.88477` | Home coordinates (Caracas) used for the countdown and shaking estimate |
-| `minMag` | `3.5` | Magnitude filter for the event list and map |
-| `maxKm` | `800` | Distance filter around home |
-| `volume` | `1.0` | Playback volume |
-| `longCountdown` | `true` | Full countdown from >10 s; otherwise only the final seconds are announced |
-| `sound` | `true` | Spoken audio on/off |
-| `cinematicMode` | `true` | Auto-focus the map on an active event |
-| `showStations` | `true` | Draw station markers |
-| `defaultView` | `world` | Initial camera: `world` or `home` |
+| Key                   | Default                  | Meaning                                                                                     |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `server`              | `192.168.100.40:8720`    | Proxy address; scheme, trailing slash and `/api/status` are stripped, port defaults to 8720 |
+| `homeLat` / `homeLon` | `10.48304` / `-66.88477` | Home coordinates (Caracas) used for the countdown and shaking estimate                      |
+| `minMag`              | `3.5`                    | Magnitude filter for the event list and map                                                 |
+| `maxKm`               | `800`                    | Distance filter around home                                                                 |
+| `volume`              | `1.0`                    | Playback volume                                                                             |
+| `longCountdown`       | `true`                   | Full countdown from >10 s; otherwise only the final seconds are announced                   |
+| `sound`               | `true`                   | Spoken audio on/off                                                                         |
+| `cinematicMode`       | `true`                   | Auto-focus the map on an active event                                                       |
+| `showStations`        | `true`                   | Draw station markers                                                                        |
+| `defaultView`         | `world`                  | Initial camera: `world` or `home`                                                           |
 
 ## Status of the codebase
 

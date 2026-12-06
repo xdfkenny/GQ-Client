@@ -7,7 +7,12 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
@@ -18,6 +23,7 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tauri-apps/cli": "^2",
     "@types/geojson": "^7946.0.16",
     "@types/geojson-vt": "^3.2.5",
@@ -25,8 +31,15 @@
     "@types/react-dom": "^19.1.6",
     "@types/vt-pbf": "^3.1.1",
     "@vitejs/plugin-react": "^6.0.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
     "geojson-vt": "^5.0.4",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
     "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^8.0.16",
     "vt-pbf": "^3.1.3"
   }

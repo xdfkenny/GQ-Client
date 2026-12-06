@@ -1,0 +1,25 @@
+# Build output and dependencies
+dist/
+node_modules/
+
+# Rust crate
+src-tauri/target/
+src-tauri/gen/
+
+# Static assets and vendored data: large, generated, or binary
+public/
+data-src/
+_downloads/
+
+# Lockfile and the 1 MB travel-time table are machine-generated
+package-lock.json
+src/data/time.json
+Cargo.lock
+
+# Binary media
+*.wav
+*.pmtiles
+*.png
+*.ico
+*.icns
+*.woff2
