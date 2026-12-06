@@ -634,6 +634,8 @@ export default function App() {
   const homeQuake = useMemo(() => {
     if (drill) return drill;
     const now = Date.now();
+    let best: Quake | null = null;
+    let bestUrgency = Number.POSITIVE_INFINITY;
     for (const q of liveQuakes) {
       if (q.magnitude < settings.minMag) continue;
       const dist = gcdKm(settings.homeLat, settings.homeLon, q.lat, q.lon);
@@ -643,9 +645,22 @@ export default function App() {
         { lat: settings.homeLat, lon: settings.homeLon },
         (now - q.origin) / 1000,
       );
-      if (c.sSec >= -DRILL_LINGER_SEC) return q;
+      // `valid` is the warning window: the distance is inside the travel-time
+      // table, the S wave is at most 180 s away, and the event lingers at most
+      // 30 s after arrival. Without it the gate would keep an event selected
+      // indefinitely (the old code only checked the 25 s linger) and, past the
+      // table's 2000 km, would announce a fabricated S-wave ETA.
+      if (!c.valid) continue;
+      // Soonest S arrival wins; once a wave has arrived, the most recent
+      // arrival (closest to zero) wins, so the card follows what is shaking
+      // home right now instead of the first entry in feed order.
+      const urgency = c.sSec > 0 ? c.sSec : 1_000_000 - c.sSec;
+      if (urgency < bestUrgency) {
+        bestUrgency = urgency;
+        best = q;
+      }
     }
-    return null;
+    return best;
   }, [drill, liveQuakes, settings.minMag, settings.maxKm, settings.homeLat, settings.homeLon, clock]);
 
   const countdown = useMemo(() => {
@@ -667,10 +682,7 @@ export default function App() {
   const homeEewGate =
     !!homeQuake &&
     !!countdown &&
-    (isDrill ||
-      (homeQuake.magnitude >= settings.minMag &&
-        countdown.dist <= settings.maxKm &&
-        countdown.sSec >= -DRILL_LINGER_SEC));
+    (isDrill || countdown.valid);
 
   // animation clock runs whenever ANY live earthquake is propagating waves anywhere
   useEffect(() => {
@@ -1992,10 +2004,9 @@ export default function App() {
                   <button
                     type="button"
                     key={p.label}
-                    className={`preset-chip ${Math.abs(settings.minMag - p.minMag) < 0.05 ? "is-active" : ""}`}
+                    className={`preset-chip ${Math.abs(Number(draftMinMag) - p.minMag) < 0.05 ? "is-active" : ""}`}
                     onClick={() => {
                       setDraftMinMag(String(p.minMag));
-                      setSettings((prev) => ({ ...prev, minMag: p.minMag }));
                     }}
                   >
                     {p.label} ({p.desc})

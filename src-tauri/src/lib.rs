@@ -25,7 +25,11 @@ fn extract_host(raw: &str) -> Result<String, String> {
 fn get_live_feed(
     feed: tauri::State<'_, gq_stream::LiveFeedHandle>,
     server: String,
-    since_rev: u64,
+    // i64, not u64: the frontend uses -1 as "send the full station list"
+    // (same contract as the browser dev mirror). Tauri deserializes these
+    // arguments with serde, and serde rejects -1 for u64 before the command
+    // body ever runs — which silently broke the native feed on first poll.
+    since_rev: i64,
 ) -> Result<serde_json::Value, String> {
     let host = extract_host(&server)?;
     feed.ensure_target(&host, 38000);

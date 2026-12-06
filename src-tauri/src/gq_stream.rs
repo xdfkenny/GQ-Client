@@ -1096,7 +1096,7 @@ impl LiveFeedHandle {
         }
     }
 
-    pub fn snapshot(&self, since_rev: u64) -> serde_json::Value {
+    pub fn snapshot(&self, since_rev: i64) -> serde_json::Value {
         let mut g = self.inner.lock().unwrap();
         let now = now_ms();
         g.clusters.retain(|_, c| now.saturating_sub(c.updated_ms) < 120_000);
@@ -1137,7 +1137,9 @@ impl LiveFeedHandle {
             })
             .collect();
 
-        let stations_json = if g.stations_rev != since_rev {
+        // A negative revision means "everything" (the first poll). Comparing
+        // the revision as i64 keeps that contract identical to the JS mirror.
+        let stations_json = if since_rev < 0 || g.stations_rev as i64 != since_rev {
             let arr: Vec<serde_json::Value> = g
                 .stations
                 .values()
@@ -1319,5 +1321,56 @@ fn run_worker(inner: Arc<Mutex<FeedInner>>) {
             }
         }
         thread::sleep(Duration::from_secs(2));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_station() -> StationRow {
+        StationRow {
+            lat: 10.5,
+            lon: -66.9,
+            code: "AM.TEST".into(),
+            ratio: 0.0,
+            delay_s: 0.0,
+            event_mode: false,
+            has_data: false,
+        }
+    }
+
+    #[test]
+    fn station_snapshot_respects_negative_revision() {
+        let feed = LiveFeedHandle::new();
+        {
+            let mut g = feed.inner.lock().unwrap();
+            g.stations.insert(1, sample_station());
+            g.stations_rev = 7;
+        }
+
+        // The first poll sends -1, which must return the full list even though
+        // the feed's own revision is a u64 that can never equal -1.
+        let first = feed.snapshot(-1);
+        assert_eq!(
+            first["stations"].as_array().map(Vec::len),
+            Some(1),
+            "-1 must send the full station list"
+        );
+        assert_eq!(first["stations_rev"], 7);
+
+        // The same revision again: no station payload, so the frontend keeps
+        // its cached copy instead of re-downloading every 400 ms.
+        assert!(feed.snapshot(7).get("stations").is_none());
+
+        // Any other revision (stale, or after a reconnect reset) resends.
+        assert_eq!(
+            feed.snapshot(6)["stations"].as_array().map(Vec::len),
+            Some(1)
+        );
+        assert_eq!(
+            feed.snapshot(0)["stations"].as_array().map(Vec::len),
+            Some(1)
+        );
     }
 }

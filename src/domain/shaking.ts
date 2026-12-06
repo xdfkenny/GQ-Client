@@ -56,11 +56,11 @@ export function greatCircleKm(
   const lna = lonA * d2r;
   const lb = latB * d2r;
   const lnb = lonB * d2r;
-  return (
-    Math.acos(
-      Math.sin(la) * Math.sin(lb) + Math.cos(la) * Math.cos(lb) * Math.cos(lna - lnb),
-    ) * EARTH_R_KM
-  );
+  const cos =
+    Math.sin(la) * Math.sin(lb) + Math.cos(la) * Math.cos(lb) * Math.cos(lna - lnb);
+  // Rounding can push the dot product just outside [-1, 1]; acos would then
+  // return NaN for two identical (or exactly antipodal) points.
+  return Math.acos(Math.max(-1, Math.min(1, cos))) * EARTH_R_KM;
 }
 
 /**

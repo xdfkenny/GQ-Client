@@ -525,6 +525,7 @@ export class RegionMap {
     });
 
     map.on("mouseleave", "stations-layer", () => {
+      map.getCanvas().style.cursor = region.pickMode ? "crosshair" : "";
       region.onStationHover?.(null);
     });
 
