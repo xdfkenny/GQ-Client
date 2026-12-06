@@ -1,0 +1,36 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Rust / Tauri build output (several GB, reproduced by `npm run tauri build`)
+src-tauri/target
+
+# Raw upstream data dumps: hundreds of MB, re-fetched by tools/build_*.py|.mjs.
+# Only the derived assets under public/ are tracked.
+data-src/
+_downloads/
+
+# Build caches and tool output
+.eslintcache
+*.tsbuildinfo
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
