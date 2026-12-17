@@ -2,9 +2,11 @@
  * Spoken Chinese S-wave countdown — port of the validated gq-countdown-cn
  * plugin logic (long mode):
  *
- *   100 s -> 一百 (full phrase on the first announcement), then a ding every
- *   second, a spoken number every multiple of ten (九十秒, 八十秒 ...), the
- *   final ten seconds digit by digit (十、九、…、一) and the arrival cue.
+ *   the first announcement says the whole time left (一百三十秒 for 130 s), then
+ *   a ding every second, a spoken number every multiple of ten (一百二十秒,
+ *   一百一十秒, 一百秒, 九十秒 ...), the final ten seconds digit by digit
+ *   (十、九、…、一) and the arrival cue. Up to 299 s the hundreds can be said;
+ *   beyond that only the ticks sound until 二百九十秒.
  *
  * Clips are the Di Niu Wake Up bank (assets copied from the plugin jar into
  * public/clips), played through WebAudio with a small cache.
@@ -88,29 +90,36 @@ export function phraseGlossEs(names: string[]): string {
     return hasAlert ? "Alerta · Llegada de onda S" : "Llegada de onda S";
   }
   const hasSecond = names.includes("second");
-  let hundreds: number | null = null;
-  let tensDigit: number | null = null;
-  let teen: number | null = null;
-  let hasTen = false;
-  let single: number | null = null;
 
-  for (const t of names) {
-    if (t === "1xx") hundreds = 100;
-    else if (t === "2xx") hundreds = 200;
-    else if (/^[2-9]x$/.test(t)) tensDigit = Number(t[0]);
-    else if (/^x[1-9]$/.test(t)) teen = Number(t[1]);
-    else if (t === "x0" || t === "10") hasTen = true;
-    else if (/^[0-9]$/.test(t)) single = Number(t);
+  // Read the phrase the way it is spoken: a digit followed by 十 or by a 十X
+  // compound is a tens digit (四十五), otherwise it is a unit (一百零五).
+  let value = 0;
+  let afterHundreds = false;
+  for (let i = 0; i < names.length; i++) {
+    const t = names[i];
+    const next = names[i + 1];
+    if (/^[1-9]xx$/.test(t)) {
+      value += Number(t[0]) * 100;
+      afterHundreds = true;
+    } else if (t === "10" || t === "x0") {
+      value += 10;
+    } else if (/^x[1-9]$/.test(t)) {
+      value += 10 + Number(t[1]);
+    } else if (/^[0-9]x?$/.test(t)) {
+      const digit = Number(t[0]);
+      if (next === "x0") {
+        value += digit * 10;
+        i++;
+      } else if (next !== undefined && /^x[1-9]$/.test(next)) {
+        value += digit * 10 + Number(next[1]);
+        i++;
+      } else if (digit !== 0 || !afterHundreds) {
+        value += digit; // the 零 of 一百零五 adds nothing
+      }
+    }
   }
 
-  let value: number | null = null;
-  if (hundreds !== null) value = hundreds;
-  else if (tensDigit !== null) value = tensDigit * 10 + (teen ?? 0);
-  else if (teen !== null) value = 10 + teen;
-  else if (hasTen) value = 10;
-  else if (single !== null) value = single;
-
-  if (value === null) return hasAlert ? "Alerta sísmica" : "";
+  if (value === 0) return hasAlert ? "Alerta sísmica" : "";
   if (hasAlert) return `Alerta · ${value} s`;
   if (hasSecond) return `${value} segundos`;
   return String(value);
@@ -310,28 +319,55 @@ export class CountdownPlayer {
   }
 }
 
-/** Bare countdown mapping (matches CnCountdown.parts). */
+/**
+ * A number from 100 to 299 as the clips that say it: 130 -> 一百三十, 205 -> 二百零五.
+ * The bank records 一百 and 二百 whole; the rest is composed with the digits, 十 and the
+ * 十一..十九 compounds. Above 299 there is no clip for the hundreds (三百 was never
+ * recorded), so this returns null and the countdown falls back to its ticks.
+ */
+function hundredsParts(n: number): string[] | null {
+  const hundreds = Math.floor(n / 100);
+  const rest = n % 100;
+  if (hundreds < 1 || hundreds > 2) return null;
+  const lead = [`${hundreds}xx`];
+  if (rest === 0) return lead;
+  if (rest < 10) return [...lead, "0", String(rest)]; // 一百零五
+  if (rest < 20) return rest === 10 ? [...lead, "1", "x0"] : [...lead, "1", `x${rest - 10}`]; // 一百一十, 一百一十五
+  const tens = Math.floor(rest / 10);
+  const ones = rest % 10;
+  return ones === 0 ? [...lead, `${tens}x`, "x0"] : [...lead, `${tens}x`, `x${ones}`];
+}
+
+/**
+ * Bare countdown mapping (matches CnCountdown.parts). Above ten seconds only the
+ * multiples of ten are spoken, the rest are ticks; what they say is whole: 130 is
+ * 一百三十秒, not just 一百.
+ */
 export function partsOf(n: number): string[] {
   if (n <= 0) return ["arrive"];
   if (n < 10) return [String(n)];
   if (n === 10) return ["10"];
   if (n % 10 !== 0) return ["ding"];
-  if (n >= 100) return [`${Math.floor(n / 100)}xx`];
+  if (n >= 100) {
+    const parts = hundredsParts(n);
+    return parts ? [...parts, "second"] : ["ding"];
+  }
   return [`${Math.floor(n / 10)}x`, "x0", "second"];
 }
 
 /** First announcement of an event above ten seconds (matches longParts). */
 export function longParts(n: number, first: boolean): string[] {
+  if (!first) return partsOf(n);
+  if (n >= 100) {
+    const parts = hundredsParts(n);
+    return parts ? [...parts, "second"] : ["ding"];
+  }
   const tens = Math.floor(n / 10);
   const ones = n % 10;
-  if (!first) return partsOf(n);
   if (n < 20) {
     // 11-19 is 十X in Mandarin, never 一十X: the bank has each one recorded
     return ones === 0 ? ["10", "second"] : [`x${ones}`, "second"];
   }
-  if (n < 100) {
-    // "4x" is the digit 四, "x0" is 十, "x5" is 十五: 40 -> 四十秒, 45 -> 四十五秒
-    return ones === 0 ? [`${tens}x`, "x0", "second"] : [`${tens}x`, `x${ones}`, "second"];
-  }
-  return partsOf(n);
+  // "4x" is the digit 四, "x0" is 十, "x5" is 十五: 40 -> 四十秒, 45 -> 四十五秒
+  return ones === 0 ? [`${tens}x`, "x0", "second"] : [`${tens}x`, `x${ones}`, "second"];
 }

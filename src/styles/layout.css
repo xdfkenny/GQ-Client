@@ -12,7 +12,10 @@
   background: #0a0f16;
 }
 
-.map-canvas {
+/* MapLibre gives the container its own class, and its stylesheet (loaded later, with the
+   map) says `.maplibregl-map { position: relative }`: the parent selector keeps ours first
+   whatever the order, otherwise the box collapses to zero height and hides the map. */
+.map-wrap > .map-canvas {
   position: absolute;
   inset: 0;
 }
