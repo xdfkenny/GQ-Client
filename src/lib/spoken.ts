@@ -8,8 +8,9 @@
  *   (十、九、…、一) and the arrival cue. Up to 299 s the hundreds can be said;
  *   beyond that only the ticks sound until 二百九十秒.
  *
- * Clips are the Di Niu Wake Up bank (assets copied from the plugin jar into
- * public/clips), played through WebAudio with a small cache.
+ * Clips in public/clips are generated with Piper (zh_CN-chaowen-medium, CC0
+ * dataset; see tools/generate_clips.py) and played through WebAudio with a
+ * small cache. "ding" is a synthesized 880 Hz tick.
  */
 
 const CLIP_NAMES = [

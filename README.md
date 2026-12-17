@@ -18,7 +18,7 @@
 
 - **Live seismic feed** — subscribes to stations, detections, active events, archive, engine state, and source health from `gqproxy`.
 - **Self-hosted vector map** — MapLibre GL backed by a committed PMTiles v3 archive (`public/geo/regions.pmtiles`) with administrative regions, country outlines, shaking-colored station markers, detection clusters, and expanding P/S wavefront rings.
-- **Spoken S-wave countdown** — computes travel times from a precomputed P/S table (`src/data/time.json`), predicts shaking at home, and plays a WebAudio countdown (Di Niu Wake Up clip bank with Spanish glosses) switching to digit-by-digit in the final ten seconds.
+- **Spoken S-wave countdown** — computes travel times from a precomputed P/S table (`src/data/time.json`), predicts shaking at home, and plays a WebAudio countdown (generated CC0 Chinese voice clips with Spanish glosses) switching to digit-by-digit in the final ten seconds.
 - **Modified Mercalli Intensity (MMI I–X+)** — keeps the attenuation model's internal 0–9 shindo index untouched and translates once at the display boundary in `src/domain/mmi.ts`, so the UI speaks Venezuelan MMI while the physics stay clean.
 - **Local drill mode** — triggers a simulated earthquake inside the client without publishing anything to the proxy.
 - **Zero-Java desktop & browser dev parity** — runs natively in Tauri 2 or directly in the browser via Vite proxy middleware (`vite.config.ts`), with UDP auto-discovery (`:8730 VREMDISCOVER`), home city presets, magnitude/distance filters, and cinematic camera mode.
@@ -72,12 +72,12 @@ src/
   styles/                 modular dark-theme stylesheets
   data/time.json          precomputed P/S travel-time table (distance -> seconds)
 public/
-  clips/*.wav             spoken countdown and alert cues
+  clips/*.wav             generated spoken countdown and alert cues (Piper, CC0 voice)
   geo/regions.pmtiles     self-contained PMTiles v3 vector tiles (~54 MB; layers "a" and "c")
   geo/centers.json        region centroids for per-region shaking estimates
 src-tauri/                Rust backend: HTTP status, TCP wire decoder, UDP discovery, settings persistence
 tests/                    Node native unit tests for spoken countdown, MMI translation, and geo math
-tools/                    boundary/tile pipeline (build_admin.py, build_tiles.mjs) and dev wire client
+tools/                    boundary/tile pipeline, clip generator, and dev wire client
 ```
 
 ---
@@ -141,9 +141,24 @@ Order: `typecheck → lint → format:check → test → build`.
 
 ---
 
+## Spoken clip bank
+
+`public/clips/` contains 35 short cues (digits, tens, teens, hundreds, `秒`, `地震到达`, `警报`) plus a synthesized 880 Hz tick. They are generated from scratch with [Piper](https://github.com/OHF-Voice/piper1-gpl) and the `zh_CN-chaowen-medium` voice, whose dataset is CC0; they are not copied from another application.
+
+To regenerate them (Python 3.10-3.12 recommended):
+
+```bash
+pip install "piper-tts[zh]>=1.5" numpy
+python tools/generate_clips.py
+```
+
+The voice model (~63 MB) is downloaded on first run into `.cache/piper/` (gitignored). The script trims silence, applies 8 ms edge fades, normalises to -1 dBFS, and writes 22.05 kHz mono 16-bit WAV files.
+
+---
+
 ## Attribution
 
-Administrative boundaries come from [geoBoundaries](https://www.geoboundaries.org/) (per-country licenses attributed in-app via `public/geo/credits.json`). Map rendering uses MapLibre GL JS and PMTiles. Spoken cues use the Di Niu Wake Up clip bank. Seismic detections originate from the upstream GlobalQuake proxy.
+Administrative boundaries come from [geoBoundaries](https://www.geoboundaries.org/) (per-country licenses attributed in-app via `public/geo/credits.json`). Map rendering uses MapLibre GL JS and PMTiles. Spoken cues are generated with Piper using the Chaowen medium voice (CC0 dataset), see [NOTICE.md](NOTICE.md). Code is released under the [MIT License](LICENSE). Seismic detections originate from the upstream GlobalQuake proxy.
 
 ---
 
