@@ -37,3 +37,6 @@ __pycache__/
 *.njsproj
 *.sln
 *.sw?
+
+# Piper's Chinese phonemizer lookup cache (downloaded by tools/generate_clips.py)
+g2pW/
