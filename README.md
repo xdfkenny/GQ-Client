@@ -1,177 +1,152 @@
-# VREM EEW
+# GQ-Client (VREM EEW)
 
-Desktop earthquake early-warning client for Venezuela, built with **Tauri 2 + React 19 + TypeScript + Vite**.
+<p align="center">
+  <a href="https://github.com/xdfkenny/GQ-Client/actions/workflows/ci.yml"><img src="https://github.com/xdfkenny/GQ-Client/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Tauri-2-FFC131.svg" alt="Tauri 2" /></a>
+  <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-19-61DAFB.svg" alt="React 19" /></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-6.0-3178C6.svg" alt="TypeScript 6.0" /></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-dea584.svg" alt="Rust" /></a>
+</p>
 
-The app is a _renderer_, not a detector. A GlobalQuake proxy (`gqproxy`) does the picking, association and
-location; this client subscribes to that proxy, draws what it reports on a MapLibre map,
-and turns the result into a spoken countdown to the S-wave arrival at the user's home coordinates. No client-side
-detection runs here, and no Java is required on the desktop.
+> Desktop earthquake early-warning (EEW) client for Venezuela, built with Tauri 2, React 19, TypeScript, and MapLibre GL.
 
-The interface is in Spanish. The spoken countdown uses the Chinese clip bank the original plugin shipped with
-(`public/clips`, the Di Niu Wake Up recordings), with Spanish glosses displayed next to the sound.
+**GQ-Client** is a _renderer_, not a detector. A GlobalQuake proxy (`gqproxy`) handles picking, association, and location; this client subscribes to that proxy, plots live stations and expanding P/S wavefronts on a self-hosted vector map, and turns detections into a spoken countdown to S-wave arrival at your home coordinates. No client-side detection runs here, and no Java runtime is required on the desktop.
 
-## What it does
+---
 
-- **Live feed** from the proxy: stations, detections, active events, archive, engine and source health.
-- **Map** (MapLibre GL, self-hosted vector tiles): administrative regions, country outlines, station markers
-  coloured by shaking level, detection clusters, and P/S wavefront rings expanding from the epicentre.
-- **Countdown overlay**: travel times from the precomputed P/S table, predicted intensity at home, and a
-  second-by-second announcement that switches to digit-by-digit in the final ten seconds.
-- **Intensity on the modified Mercalli scale** (I–X+). Internally the app keeps the 0–9 index produced by the
-  attenuation model and translates it once, in `src/domain/mmi.ts`, so the whole UI speaks MMI while the physics
-  stays untouched.
-- **Drill mode**: a simulated event that exists only inside the client, never published to the proxy.
-- **Settings**: proxy address with UDP auto-discovery, home coordinates (city presets), magnitude and distance
-  filters, volume, long/short countdown, sound, cinematic mode, station visibility, default view.
+## Features
+
+- **Live seismic feed** — subscribes to stations, detections, active events, archive, engine state, and source health from `gqproxy`.
+- **Self-hosted vector map** — MapLibre GL backed by a committed PMTiles v3 archive (`public/geo/regions.pmtiles`) with administrative regions, country outlines, shaking-colored station markers, detection clusters, and expanding P/S wavefront rings.
+- **Spoken S-wave countdown** — computes travel times from a precomputed P/S table (`src/data/time.json`), predicts shaking at home, and plays a WebAudio countdown (Di Niu Wake Up clip bank with Spanish glosses) switching to digit-by-digit in the final ten seconds.
+- **Modified Mercalli Intensity (MMI I–X+)** — keeps the attenuation model's internal 0–9 shindo index untouched and translates once at the display boundary in `src/domain/mmi.ts`, so the UI speaks Venezuelan MMI while the physics stay clean.
+- **Local drill mode** — triggers a simulated earthquake inside the client without publishing anything to the proxy.
+- **Zero-Java desktop & browser dev parity** — runs natively in Tauri 2 or directly in the browser via Vite proxy middleware (`vite.config.ts`), with UDP auto-discovery (`:8730 VREMDISCOVER`), home city presets, magnitude/distance filters, and cinematic camera mode.
+
+---
 
 ## Architecture
 
+```mermaid
+graph LR
+  subgraph Proxy ["gqproxy"]
+    HTTP[HTTP :8720 /api/status]
+    TCP[TCP GlobalQuake v15]
+    UDP[UDP :8730 VREMDISCOVER]
+  end
+  subgraph Client ["GQ-Client"]
+    TAURI[Rust Tauri backend / Vite dev middleware]
+    APP[src/App.tsx + hooks]
+    MAP[src/lib/regionMap.ts · MapLibre + PMTiles]
+    DOM[src/domain/* · shaking / MMI / countdown]
+    AUDIO[src/lib/spoken.ts · WebAudio scheduler]
+  end
+
+  HTTP --> TAURI
+  TCP --> TAURI
+  UDP --> TAURI
+  TAURI --> APP
+  APP --> MAP
+  APP --> DOM
+  APP --> AUDIO
 ```
-proxy (gqproxy)                         client
-  HTTP  :8720/api/status   ──────►  src/lib/status.ts   (types, settings, fetch)
-  TCP   :?  GlobalQuake v15 ─────►  src-tauri/src/gq_stream.rs
-  UDP   :8730 VREMDISCOVER  ─────►  src-tauri/src/lib.rs  (discover_proxy)
-                                         │
-                                    src/App.tsx  (state, polling, orchestration)
-                                         │
-        ┌────────────────────────────────┼────────────────────────────────┐
-   src/lib/regionMap.ts            src/domain/*                   src/lib/spoken.ts
-   MapLibre + PMTiles              shaking / mmi / countdown       WebAudio clip scheduler
+
+Two interchangeable transports implement the same contract (GlobalQuake compat v15, Java serialization stream magic `0xACED`, version 5):
+
+| Mode                    | Status                                    | Live feed                                                | Discovery                  | Settings storage                    |
+| ----------------------- | ----------------------------------------- | -------------------------------------------------------- | -------------------------- | ----------------------------------- |
+| Desktop (Tauri)         | `invoke("fetch_status")` → Rust `reqwest` | `invoke("get_live_feed")` → `src-tauri/src/gq_stream.rs` | `invoke("discover_proxy")` | `settings.json` in app config dir   |
+| Browser (`npm run dev`) | `/__proxy_status`                         | `/__live_feed` → `tools/gq_wire.mjs`                     | `/__discover_proxy`        | `localStorage` (`vrem.settings.v1`) |
+
+---
+
+## Repository layout
+
+```text
+src/
+  App.tsx                 application shell and view orchestration
+  components/             AlertCard, HoverCard, LegendDock, MapOverlays, SettingsModal, Sidebar, TopBar
+  domain/                 pure logic (no DOM): shaking model, MMI translation, P/S countdown, hex grid
+  hooks/                  feed streaming, polling, countdown announcer, cinematic director, settings store
+  lib/                    proxy client, MapLibre renderer, WebAudio scheduler, drill generator, geo math
+  styles/                 modular dark-theme stylesheets
+  data/time.json          precomputed P/S travel-time table (distance -> seconds)
+public/
+  clips/*.wav             spoken countdown and alert cues
+  geo/regions.pmtiles     self-contained PMTiles v3 vector tiles (~54 MB; layers "a" and "c")
+  geo/centers.json        region centroids for per-region shaking estimates
+src-tauri/                Rust backend: HTTP status, TCP wire decoder, UDP discovery, settings persistence
+tests/                    Node native unit tests for spoken countdown, MMI translation, and geo math
+tools/                    boundary/tile pipeline (build_admin.py, build_tiles.mjs) and dev wire client
 ```
 
-Two interchangeable transports implement the same contract:
-
-| Mode                    | Status                                    | Live feed                                                | Discovery                  | Settings storage                      |
-| ----------------------- | ----------------------------------------- | -------------------------------------------------------- | -------------------------- | ------------------------------------- |
-| Desktop (Tauri)         | `invoke("fetch_status")` → Rust `reqwest` | `invoke("get_live_feed")` → TCP stream in `gq_stream.rs` | `invoke("discover_proxy")` | `settings.json` in the app config dir |
-| Browser (`npm run dev`) | `/__proxy_status`                         | `/__live_feed` → `tools/gq_wire.mjs`                     | `/__discover_proxy`        | `localStorage` key `vrem.settings.v1` |
-
-The Vite dev server mounts those three endpoints as middleware (`vite.config.ts`), so `npm run dev` is a
-complete development environment without compiling Rust. The wire format is GlobalQuake compat v15 (stream magic
-`0xACED`, version 5, Java serialization) and both implementations must stay in sync.
-
-## Requirements
-
-- **Node.js 22** (verified on 22.12.0) and npm 10.
-- **Rust stable** with the Tauri prerequisites for your platform — only needed for `npm run tauri dev` /
-  `npm run tauri build`, not for the browser workflow.
-- A reachable `gqproxy` instance. The default address is `192.168.100.40:8720`; the settings dialog can discover
-  one over UDP or accept any `host:port`.
+---
 
 ## Getting started
 
+### Prerequisites
+
+| Tool          | Version               | Used for                                                           |
+| ------------- | --------------------- | ------------------------------------------------------------------ |
+| Node.js       | 22+                   | frontend, Vite dev middleware, unit tests                          |
+| npm           | 10+                   | package management                                                 |
+| Rust (stable) | optional              | Tauri desktop builds (`npm run tauri dev` / `build`)               |
+| `gqproxy`     | reachable on LAN/host | live seismic feed (default `192.168.100.40:8720` or UDP discovery) |
+
+### Run locally
+
 ```bash
+git clone https://github.com/xdfkenny/GQ-Client.git && cd GQ-Client
 npm install
 
-npm run dev          # browser dev server on http://localhost:1420 (port is strict)
-npm run tauri dev    # desktop shell, expects the dev server above
+npm run dev          # browser dev server on http://localhost:1420 (no Rust needed)
+npm run tauri dev    # native desktop shell
 npm run build        # type-check + production bundle into dist/
 npm run tauri build  # native installer bundle
 ```
 
-`npm run build` runs `tsc && vite build`, so a type error fails the build on purpose.
+> [!TIP]
+> A fresh clone builds out of the box because the derived `public/geo/regions.pmtiles` archive is tracked. Regenerate tiles only when boundary data changes (`python -I tools/build_admin.py && node tools/build_tiles.mjs`).
 
-## Scripts
-
-| Script         | Command              | Purpose                                                 |
-| -------------- | -------------------- | ------------------------------------------------------- |
-| `dev`          | `vite`               | Browser dev server with the proxy middleware            |
-| `build`        | `tsc && vite build`  | Type-check, then bundle to `dist/`                      |
-| `preview`      | `vite preview`       | Serve the built bundle                                  |
-| `tauri`        | `tauri`              | Tauri CLI passthrough (`npm run tauri dev`, `build`, …) |
-| `typecheck`    | `tsc --noEmit`       | Types only, no output                                   |
-| `lint`         | `eslint .`           | Lint `src/` and the config files                        |
-| `lint:fix`     | `eslint . --fix`     | Lint with autofix                                       |
-| `format`       | `prettier --write .` | Format the source tree                                  |
-| `format:check` | `prettier --check .` | Verify formatting in CI                                 |
-
-### Tooling
-
-ESLint runs on the flat config in `eslint.config.js` (typescript-eslint, react-hooks, react-refresh, with
-`eslint-config-prettier` last so the two tools never fight). It is pinned to ESLint 9 because ESLint 10 requires
-Node `^22.13` and this toolchain runs on 22.12. The React-Compiler rules that `eslint-plugin-react-hooks` ships
-(`purity`, `refs`, `set-state-in-effect`, …) are reported as warnings, not errors: they flag genuine issues in
-`src/App.tsx` that the component refactor is meant to remove, and blocking the build on them today would only
-invite `eslint-disable` comments. `src-tauri/`, `dist/`, `public/` and the raw data dumps are ignored.
-
-Prettier settings live in `.prettierrc.json` (120 columns, double quotes, LF line endings); `.prettierignore`
-skips the generated assets, `package-lock.json` and the 1 MB `src/data/time.json`, so `npm run format` never
-rewrites a machine-produced file.
-
-## Project layout
-
-```
-src/
-  App.tsx              app shell: feed polling, countdown state machine, panels, settings UI
-  App.css              all styling (single stylesheet, dark seismic theme)
-  main.tsx             React entry
-  domain/              pure logic, no DOM: shaking model, MMI translation, travel times, utils
-  lib/                 adapters: proxy/settings client, map renderer, audio scheduler, drills, geo math
-  data/time.json       P/S travel-time table (distance → seconds), used by the countdown
-public/
-  clips/*.wav          spoken countdown and alert cues, played through WebAudio
-  geo/regions.pmtiles  self-contained vector tiles: layer "a" regions, layer "c" country outlines
-  geo/centers.json     one point inside each region, for per-region shaking estimates
-src-tauri/             Rust backend: HTTP status, TCP stream decoder, UDP discovery, settings file
-tools/                 data pipeline and the dev-mode wire client (see below)
-```
-
-## Map data pipeline
-
-The map does not load raw GeoJSON. Tiles are built once and committed:
-
-```bash
-python -I tools/build_admin.py     # _downloads/geoboundaries/*.geojson -> data-src/{admin1,countries}.geojson
-node tools/build_tiles.mjs         # data-src/* -> public/geo/regions.pmtiles (layers "a" and "c")
-```
-
-`build_admin.py` reads geoBoundaries `gbOpen` ADM1/ADM0 extracts and also writes `credits.json` (per-country
-licence) and `centers.json`. `build_tiles.mjs` writes the PMTiles v3 archive itself and then re-reads every tile
-through the official reader, so a broken header or directory fails the build rather than the map.
-
-Regenerate tiles only when the boundary data changes; the archive is ~54 MB.
-
-## Not in the repository
-
-`.gitignore` excludes directories that are large or reproducible:
-
-| Path                       | Why                                                         |
-| -------------------------- | ----------------------------------------------------------- |
-| `node_modules/`, `dist/`   | Generated                                                   |
-| `src-tauri/target/`        | Rust build output, several GB                               |
-| `data-src/`, `_downloads/` | Raw upstream dumps (~340 MB) that the pipeline derives from |
-
-A fresh clone builds as-is because the derived `public/geo/regions.pmtiles` is tracked.
+---
 
 ## Configuration
 
-Settings are saved on change and restored at startup. Values are clamped/sanitised in `src/lib/status.ts`
-before use, so a hand-edited settings file cannot push the app into an invalid state.
+Settings are clamped and sanitized in `src/lib/status.ts` before use so hand-edited files cannot put the app in an invalid state.
 
-| Key                   | Default                  | Meaning                                                                                     |
-| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
-| `server`              | `192.168.100.40:8720`    | Proxy address; scheme, trailing slash and `/api/status` are stripped, port defaults to 8720 |
-| `homeLat` / `homeLon` | `10.48304` / `-66.88477` | Home coordinates (Caracas) used for the countdown and shaking estimate                      |
-| `minMag`              | `3.5`                    | Magnitude filter for the event list and map                                                 |
-| `maxKm`               | `800`                    | Distance filter around home                                                                 |
-| `volume`              | `1.0`                    | Playback volume                                                                             |
-| `longCountdown`       | `true`                   | Full countdown from >10 s; otherwise only the final seconds are announced                   |
-| `sound`               | `true`                   | Spoken audio on/off                                                                         |
-| `cinematicMode`       | `true`                   | Auto-focus the map on an active event                                                       |
-| `showStations`        | `true`                   | Draw station markers                                                                        |
-| `defaultView`         | `world`                  | Initial camera: `world` or `home`                                                           |
+| Key                            | Default                  | Meaning                                                                    |
+| ------------------------------ | ------------------------ | -------------------------------------------------------------------------- |
+| `server`                       | `192.168.100.40:8720`    | Proxy address (scheme and `/api/status` stripped; port defaults to `8720`) |
+| `homeLat` / `homeLon`          | `10.48304` / `-66.88477` | Home coordinates (Caracas) for countdown and shaking estimate              |
+| `minMag` / `maxKm`             | `3.5` / `800`            | Magnitude and distance filters for the event list and map                  |
+| `volume` / `sound`             | `1.0` / `true`           | Playback volume and spoken audio toggle                                    |
+| `longCountdown`                | `true`                   | Full spoken countdown above 10 s; otherwise final 10 seconds only          |
+| `cinematicMode`                | `true`                   | Auto-focus the map on active events                                        |
+| `showStations` / `defaultView` | `true` / `world`         | Station marker toggle and initial camera (`world` or `home`)               |
 
-## Status of the codebase
+---
 
-This is a working application that grew from a single-screen prototype: `src/App.tsx` (~2,000 lines) still holds
-the feed polling, countdown state machine and every panel, and `src/App.css` is one 1,700-line stylesheet.
-Splitting those, tightening the UI states and profiling the render path are known follow-up tasks.
+## Development
 
-There are no automated tests yet. The guardrails are `npm run typecheck`, `npm run lint` and `npm run build`.
+Order: `typecheck → lint → format:check → test → build`.
+
+| Area               | Command                                          |
+| ------------------ | ------------------------------------------------ |
+| Type check         | `npm run typecheck`                              |
+| Lint               | `npm run lint` (autofix: `npm run lint:fix`)     |
+| Formatting         | `npm run format:check` (write: `npm run format`) |
+| Unit tests         | `npm test` (`node --test tests/*.test.ts`)       |
+| Production build   | `npm run build` (`tsc && vite build`)            |
+| Rust backend check | `cd src-tauri && cargo check`                    |
+
+---
 
 ## Attribution
 
-Boundaries come from [geoBoundaries](https://www.geoboundaries.org/) (CC BY 4.0, CC BY 3.0 IGO, ODbL or public
-domain depending on the country); per-country sources and licences are attributed in-app from
-`public/geo/credits.json`. Map rendering uses MapLibre GL JS and the PMTiles reader. Spoken cues are the
-Di Niu Wake Up clip bank. Seismic data is produced by the upstream GlobalQuake proxy, not by this client.
+Administrative boundaries come from [geoBoundaries](https://www.geoboundaries.org/) (per-country licenses attributed in-app via `public/geo/credits.json`). Map rendering uses MapLibre GL JS and PMTiles. Spoken cues use the Di Niu Wake Up clip bank. Seismic detections originate from the upstream GlobalQuake proxy.
+
+---
+
+<p align="center">
+  <sub>GQ-Client · Zero-Java desktop earthquake early-warning renderer for Venezuela.</sub>
+</p>
