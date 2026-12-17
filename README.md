@@ -30,16 +30,16 @@
 ```mermaid
 graph LR
   subgraph Proxy ["gqproxy"]
-    HTTP[HTTP :8720 /api/status]
-    TCP[TCP GlobalQuake v15]
-    UDP[UDP :8730 VREMDISCOVER]
+    HTTP["HTTP :8720 /api/status"]
+    TCP["TCP GlobalQuake v15"]
+    UDP["UDP :8730 VREMDISCOVER"]
   end
   subgraph Client ["GQ-Client"]
-    TAURI[Rust Tauri backend / Vite dev middleware]
-    APP[src/App.tsx + hooks]
-    MAP[src/lib/regionMap.ts · MapLibre + PMTiles]
-    DOM[src/domain/* · shaking / MMI / countdown]
-    AUDIO[src/lib/spoken.ts · WebAudio scheduler]
+    TAURI["Rust Tauri backend / Vite dev middleware"]
+    APP["src/App.tsx + hooks"]
+    MAP["src/lib/regionMap.ts · MapLibre + PMTiles"]
+    DOM["src/domain/* · shaking / MMI / countdown"]
+    AUDIO["src/lib/spoken.ts · WebAudio scheduler"]
   end
 
   HTTP --> TAURI
